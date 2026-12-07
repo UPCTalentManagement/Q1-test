@@ -261,24 +261,13 @@ select.tsel{width:auto;padding:9px 12px}
 @media(max-width:860px){.tgrid,.boardgrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){header.top{padding:8px 12px}header .brand b{font-size:13px}header .brand span{display:none}.wrap{padding:12px 10px 90px}.devs{grid-template-columns:repeat(2,minmax(0,1fr))}.dev .ph{height:90px}.qtitle{font-size:18px}.bubble{font-size:16px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-/* join wall (trainer): who joined / who is missing */
-.jwall .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.jcloud{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;max-height:220px;overflow:auto;padding:2px}
-.jn{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,#fff);border:1.5px solid color-mix(in srgb,var(--c) 45%,#fff);color:var(--navy);font-weight:700;font-size:14px;line-height:1.2}
-.jn i{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
-.jn.new{font-size:18px;padding:7px 15px;animation:jpop .6s ease}
-.jn.miss{--c:#9aa6b8;background:#f3f5f9;border-style:dashed;color:#6b778a;font-weight:600}
-@keyframes jpop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
-.jfeed{position:fixed;left:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:60;pointer-events:none}
-.jfeed div{background:var(--navy);color:#fff;padding:9px 14px;border-radius:12px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.18);animation:jin .35s ease;transition:opacity .5s}
-@keyframes jin{from{transform:translateX(-30px);opacity:0}to{transform:none;opacity:1}}
 </style>
 </head>
 <body>
 <div class="bgdeco"></div>
 <header class="top"><img class="logo" id="logo" alt="" hidden><div class="brand"><b id="brandT">Medical Devices Game Day</b><span id="brandS">Talent Management</span></div><div class="sp"></div><div id="topRight" class="row"></div><span id="muteWrap"></span></header>
 <main class="wrap" id="app"></main>
-<div class="toast" id="toast"></div><div class="jfeed" id="jfeed"></div>
+<div class="toast" id="toast"></div>
 <script>
 /* ==================================================================
    GAME ENGINE — shared by the Apps Script backend (Code.gs) and the
@@ -869,14 +858,7 @@ function custHTML(p, text, note, big, cls) {
   if (!p) return `<div class="bubble ${cls || ''}" dir="${dir(text)}"><small>${note || '🧑 Customer'}</small>«${esc(text)}»</div>`;
   return `<div class="cust ${big ? 'big' : ''} ${cls || ''}">${avatarHTML(p, big ? 96 : 62)}<div class="cbody"><div class="cname">${esc(personaName(p))}${note ? ` · <span>${esc(note)}</span>` : ''}</div><div class="bubble" dir="${dir(text)}">«${esc(text)}»<button class="vbtn" type="button" data-voice="${esc(vid(p, text))}" data-text="${esc(text)}" data-p="${esc(p)}" aria-label="Play the customer's voice">🔊</button></div></div></div>`;
 }
-// Auto voice: the customer's opening request plays once (first step). Later steps play only the new reply;
-// the Unmask step does not repeat the request (each card plays its own voice when flipped).
-function autoVoice(it) {
-  if (!it || !it.persona || it.kind === 'reflect' || it.kind === 'tip') return;
-  const t = it.reply || it.customer; if (!t) return;
-  const b = it.reply ? $('.cust.reply .vbtn') : $('.cust .vbtn');
-  VOICE.play(vid(it.persona, t), t, it.persona, b);
-}
+function autoVoice(it) { if (!it || !it.customer || !it.persona) return; const b = $('.cust .vbtn'); VOICE.play(vid(it.persona, it.customer), it.customer, it.persona, b); }
 function contextHTML(it, big) {
   let h = '';
   if (it.screen && it.screen.type) h += `<div class="screen">${screenSVG(it.screen)}</div>`;
@@ -1138,8 +1120,8 @@ function renderTrainer() {
       <div class="card pad"><div class="row"><button class="btn ghost sm" id="prev" ${i <= 0 ? 'disabled' : ''}>← Prev</button>${btn}</div><p class="small muted" style="margin:10px 0 0">Keyboard: → / Space = next step · ← = previous.</p></div>
       <div class="card pad"><div class="h2" style="font-size:15px;margin-bottom:8px">Teams</div><div id="miniBoard" class="small"></div></div></div></div>`;
   }
-  setApp(ctrl + tabs + '<div style="height:12px"></div>' + main + (s.phase === 'ended' ? '' : joinWallHTML()));
-  wireJoinWall(); $('#share').onclick = shareModal; $('#home').onclick = goTrainerHome;
+  setApp(ctrl + tabs + '<div style="height:12px"></div>' + main);
+  $('#share').onclick = shareModal; $('#home').onclick = goTrainerHome;
   $('#autoV').onclick = () => { store.set('md_autovoice', autoV ? 0 : 1); T.lastK = tk; renderTrainer(); };
   if (it && s.activity === PAGE.act && s.phase !== 'ended' && s.phase !== 'lobby') {
     if (it.kind === 'question' && s.phase === 'open') runTimer(it.activity, s.openedAt, true);
@@ -1161,55 +1143,10 @@ function renderTrainer() {
   const rb = $('#resBtn'); if (rb) rb.onclick = () => showResults(T.runId);
   patchTrainer();
 }
-
-/* ============================ join wall (trainer) ============================ */
-// Live "who joined" cloud + "Name joined" pop-ups + optional expected list to see who has not joined yet.
-const JW = { run: '', seen: null, fresh: {} };
-const normName = t => String(t || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^a-z0-9\u0600-\u06FF]+/g, ' ').trim();
-const rosterKey = () => 'md_roster_' + T.runId;
-function rosterGet() { try { return (store.get(rosterKey()) || []).filter(Boolean); } catch (e) { return []; } }
-function nameMatch(a, b) { a = normName(a); b = normName(b); return !!a && !!b && (a === b || a.indexOf(b) === 0 || b.indexOf(a) === 0); }
-function joinWallHTML() {
-  return `<div style="height:12px"></div><div class="card pad jwall"><div class="hd"><div class="h2" style="font-size:16px;margin:0">👋 Who joined <span class="muted small" id="jwCount"></span></div>
-    <button class="btn ghost sm" id="jwRoster">📋 Expected list</button></div><div class="jcloud" id="jwCloud"></div>
-    <div id="jwMissWrap" hidden><div class="small muted" style="margin:12px 0 6px"><b>Not joined yet</b> <span id="jwMissN"></span></div><div class="jcloud" id="jwMiss"></div></div></div>`;
-}
-function wireJoinWall() {
-  const b = $('#jwRoster'); if (!b) return;
-  b.onclick = () => {
-    const m = modal(`<div class="h2">Expected participants</div><p class="small muted">Paste the names you expect (one per line, Arabic or English). Names that have not joined yet show in grey. Saved on this device for this session.</p>
-      <textarea id="jwTa" rows="10" style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line)" dir="auto">${esc(rosterGet().join('\n'))}</textarea>
-      <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-close>Cancel</button><button class="btn" id="jwSave">Save</button></div>`);
-    $('#jwSave', m).onclick = () => { store.set(rosterKey(), $('#jwTa', m).value.split(/\n+/).map(x => x.trim()).filter(Boolean)); m.remove(); updateJoinWall(); };
-  };
-  updateJoinWall();
-}
-function joinPop(n) {
-  const f = $('#jfeed'); if (!f) return; const d = document.createElement('div'); d.setAttribute('dir', 'auto'); d.textContent = '👋 ' + n + ' joined';
-  f.appendChild(d); while (f.children.length > 5) f.firstChild.remove();
-  setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 600); }, 4500);
-}
-function updateJoinWall() {
-  const d = T.d; if (!d) return; const ps = d.participants || [];
-  if (JW.run !== T.runId) { JW.run = T.runId; JW.seen = new Set(ps.map(p => p.n)); JW.fresh = {}; }   // no pop-ups for people already in when the page opens
-  const now = Date.now();
-  ps.forEach(p => { if (!JW.seen.has(p.n)) { JW.seen.add(p.n); JW.fresh[p.n] = now; joinPop(p.n); } });
-  const cl = $('#jwCloud'); if (!cl) return;
-  const R0 = rosterGet(), sig = ps.map(p => p.n + '@' + p.team + (now - (JW.fresh[p.n] || 0) < 8000 ? '*' : '')).join('|') + '#' + R0.join('|');
-  if (cl.dataset.sig === sig) return; cl.dataset.sig = sig;   // re-draw only when something changed (keeps the pop animation from replaying)
-  const order = ps.slice().sort((a, b) => (JW.fresh[b.n] || 0) - (JW.fresh[a.n] || 0));
-  cl.innerHTML = order.length ? order.map(p => `<span class="jn ${now - (JW.fresh[p.n] || 0) < 8000 ? 'new' : ''}" style="--c:${esc(teamColor(p.team))}" title="${esc(p.team)}"><i></i><span dir="auto">${esc(p.n)}</span></span>`).join('') : '<span class="muted small">Waiting for the first participant…</span>';
-  const R = rosterGet(), miss = R.filter(r => !ps.some(p => nameMatch(p.n, r)));
-  $('#jwCount').textContent = R.length ? `· ${R.length - miss.length} / ${R.length} expected · ${ps.length} in total` : `· ${ps.length}`;
-  $('#jwMissWrap').hidden = !R.length;
-  if (R.length) { $('#jwMissN').textContent = `(${miss.length})`; $('#jwMiss').innerHTML = miss.length ? miss.map(n => `<span class="jn miss"><i></i><span dir="auto">${esc(n)}</span></span>`).join('') : '<span class="small" style="color:#1a8a5a;font-weight:700">✓ Everyone on the list has joined</span>'; }
-}
-
 function speedWall(rv) { if (!rv || !rv.top || !rv.top.length) return ''; return `<div class="explain"><b>⚡ Fastest correct:</b> ${rv.top.map((t, i) => `${['🥇', '🥈', '🥉'][i]} <span dir="auto">${esc(t.n)}</span> (+${t.b})`).join(' · ')}</div>`; }
 async function patchTrainer() {
   const d = T.d; if (!d) return; const s = d.state;
   const pc = $('#pc'); if (pc) pc.textContent = d.participants.length;
-  updateJoinWall();
   if ($('#arena') && d.item && d.item.kind === 'question') {
     const counts = s.phase === 'open' ? d.live : (s.reveal && s.reveal.counts) || {};
     const sumL = paintBars($('#arena'), counts, s.phase === 'revealed' ? d.item.correct : '');
