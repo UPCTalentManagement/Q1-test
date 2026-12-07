@@ -273,13 +273,16 @@ select.tsel{width:auto;padding:9px 12px}
 .jfeed div{background:var(--navy);color:#fff;padding:9px 14px;border-radius:12px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.18);animation:jin .35s ease;transition:opacity .5s}
 @keyframes jin{from{transform:translateX(-30px);opacity:0}to{transform:none;opacity:1}}
 .pver{position:fixed;right:10px;bottom:8px;font-size:11px;color:#9aa6b8;z-index:5;pointer-events:none}
+.btn.busy,.opt.busy,button.busy{pointer-events:none;cursor:progress;opacity:.8}
+.btn.busy::before,button.busy:not(.opt)::before{content:'';display:inline-block;width:14px;height:14px;margin-inline-end:8px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;flex:none}
+.opt.busy{outline:3px dashed color-mix(in srgb,var(--acc) 60%,transparent);outline-offset:2px}
 </style>
 </head>
 <body>
 <div class="bgdeco"></div>
 <header class="top"><img class="logo" id="logo" alt="" hidden><div class="brand"><b id="brandT">Medical Devices Game Day</b><span id="brandS">Talent Management</span></div><div class="sp"></div><div id="topRight" class="row"></div><span id="muteWrap"></span></header>
 <main class="wrap" id="app"></main>
-<div class="toast" id="toast"></div><div class="jfeed" id="jfeed"></div><div class="pver" title="Page version – GitHub should show the same number">v12.3</div>
+<div class="toast" id="toast"></div><div class="jfeed" id="jfeed"></div><div class="pver" title="Page version – GitHub should show the same number">v12.4</div>
 <script>
 /* ==================================================================
    GAME ENGINE — shared by the Apps Script backend (Code.gs) and the
@@ -606,7 +609,24 @@ function demoAddBots(runId) {
   BOT_NAMES.forEach((n, i) => DDB.addPlayer(runId, { pid: 'BOT' + i, bot: 1, skill: .45 + Math.random() * .4, name: n, team: teams[i % teams.length].name, emp: '', joined: Date.now() + i, points: 0, streak: 0, correct: 0, answered: 0, asker: 0, screen: 0, safety: 0 }));
   const s = DDB.getState(runId); s.lbv++; s.v++; DDB.setState(runId, s);
 }
+/* Loading state on buttons: the button clicked just before a server call shows a spinner and ignores clicks until the
+   call (and any call that follows straight after it, e.g. refreshing the screen) is done, or the button is redrawn. */
+const BUSY = { last: null, t: 0, on: new Set() };
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .btn, .opt'); if (b && !b.disabled) { BUSY.last = b; BUSY.t = Date.now(); } }, true);
+const BUSY_POLL = ['state', 'tstate', 'board', 'config', 'awards'];
+function busyStart(action) {
+  const L = []; BUSY.on.forEach(b => { if (document.contains(b)) L.push(b); else BUSY.on.delete(b); });
+  if (!BUSY_POLL.includes(action) && BUSY.last && Date.now() - BUSY.t < 400 && document.contains(BUSY.last) && !L.includes(BUSY.last)) { L.push(BUSY.last); BUSY.last = null; }
+  L.forEach(b => { b._busy = (b._busy || 0) + 1; if (!BUSY.on.has(b)) { BUSY.on.add(b); b.classList.add('busy'); b.setAttribute('aria-busy', 'true'); clearTimeout(b._bt); b._bt = setTimeout(() => busyClear(b), 20000); } });
+  return L;
+}
+function busyClear(b) { b._busy = 0; BUSY.on.delete(b); b.classList.remove('busy'); b.removeAttribute('aria-busy'); }
+function busyEnd(L) { setTimeout(() => L.forEach(b => { b._busy = Math.max(0, (b._busy || 1) - 1); if (!b._busy) busyClear(b); }), 250); }
 async function api(action, data = {}, post = false, tries = 3) {
+  const L = busyStart(action);
+  try { return await apiCall(action, data, post, tries); } finally { busyEnd(L); }
+}
+async function apiCall(action, data = {}, post = false, tries = 3) {
   const p = Object.assign({ action }, data);
   if (DEMO) {
     await sleep(60 + Math.random() * 90);
