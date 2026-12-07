@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Best Match</title>
+<script>
+/* =====================================================================
+   CONFIG — paste the Apps Script Web App URL (ends with /exec).
+   Leave it empty to run the built-in DEMO (data stays in this browser).
+   ===================================================================== */
+const CONFIG = {
+  API_URL: '',
+  IMG_BASE: 'img/',
+  LINKS: { board: 'leaderboard.html', awards: 'team-awards.html' }, // file names of the other pages          // device photos: img/<file name from the Items sheet>
+  LOGO: 'img/logo.webp',     // optional logo (hidden if missing)
+  POLL: { learner: 3000, trainer: 2000, board: 4000, hidden: 12000 },
+  BACKENDS: {},              // optional: one Apps Script URL per trainer code, e.g. { T1: 'https://script.google.com/…/exec' }
+  PRODUCTS: 'products/',     // device photos: products/<device-name>.png (or .jpg / .jpeg / .webp); falls back to the web image, then initials
+  MEDIA: 'media/',           // customer images (media/customers/<persona>.png) and voices (media/voice/<id>.mp3)
+  SOUND: true                // sound effects on by default (each user can mute)
+};
+</script>
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+<style>
+/* VOICE playful-professional game show · IDEA a pharmacy counter turned into a quiz arena · PICTURE device screens & podiums
+   COLOUR navy ground accents per activity · TYPE Poppins + IBM Plex Sans Arabic · LAYOUT phone-first cards, projector board */
+:root{--navy:#223974;--blue:#188CCD;--orange:#F8991D;--teal:#00A99B;--green:#1E9E6A;--red:#E8532F;--ink:#1b2b55;--muted:#5f6f92;--line:#dfe5f1;--bg:#f3f6fb;--card:#fff;--acc:#188CCD}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{font-family:Poppins,"IBM Plex Sans Arabic",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;overflow-x:clip}
+[dir=rtl],.ar{font-family:"IBM Plex Sans Arabic",Poppins,sans-serif}
+.bgdeco{position:fixed;inset:0;z-index:-1;background:radial-gradient(900px 500px at 110% -10%,rgba(24,140,205,.18),transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(248,153,29,.14),transparent 60%),radial-gradient(600px 400px at 30% 40%,rgba(0,169,155,.08),transparent 60%),var(--bg)}
+header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:10px 18px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);color:var(--navy);border-bottom:1px solid var(--line);box-shadow:0 2px 12px rgba(34,57,116,.06)}
+header.top img.logo{height:34px}
+header.top .brand{border-inline-start:1px solid var(--line);padding-inline-start:14px}
+header.top .chip{background:#fff;border-color:var(--line);color:var(--navy)}
+header.top .btn.ghost{border-color:var(--line)}
+header .brand b{display:block;font-size:15px;letter-spacing:.3px}
+header .brand span{font-size:11.5px;color:var(--muted)}
+header .sp{flex:1}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 24px rgba(34,57,116,.07)}
+.pad{padding:20px}
+.h1{font-size:clamp(24px,3.2vw,34px);font-weight:800;line-height:1.1;margin:0}
+.h2{font-size:19px;font-weight:700;margin:0}
+.muted{color:var(--muted)}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--acc)}
+.btn{font:inherit;font-weight:600;border:0;border-radius:12px;padding:11px 18px;min-height:44px;background:var(--navy);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:8px;justify-content:center;text-decoration:none}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.acc{background:var(--acc)}.btn.orange{background:var(--orange)}.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn.sm{padding:7px 12px;min-height:36px;font-size:13px}.btn.block{width:100%}.btn.lg{font-size:17px;padding:14px 22px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.opt:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 50%,transparent);outline-offset:2px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.14);color:inherit;border:1px solid rgba(255,255,255,.25)}
+.chip.light{background:#fff;border-color:var(--line);color:var(--navy)}
+.tchip{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px}
+.tchip i{width:12px;height:12px;border-radius:50%;background:var(--c);display:inline-block}
+label.f{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin:12px 0 6px}
+input,select{font:inherit;font-size:16px;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.center{min-height:70vh;display:grid;place-items:center}
+.hero{max-width:460px;width:100%;text-align:center}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:4px;margin:16px 0}
+.seg button{flex:1;font:inherit;font-weight:600;border:0;background:transparent;padding:9px;border-radius:9px;cursor:pointer;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.teams button{font:inherit;font-weight:700;padding:12px;border-radius:12px;border:2px solid var(--line);background:#fff;cursor:pointer;display:flex;gap:8px;align-items:center;color:var(--ink)}
+.teams button i{width:14px;height:14px;border-radius:50%;background:var(--c)}
+.teams button.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,#fff)}
+.demo{background:#fff6e6;border:1px solid #f6d49a;color:#7a4a00;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(40px);opacity:0;background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;transition:.25s;z-index:60;max-width:90vw}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.spinner{width:20px;height:20px;border-radius:50%;border:3px solid rgba(0,0,0,.12);border-top-color:var(--acc);animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* scorebar */
+.scorebar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.scorebar>div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 10px;text-align:center}
+.scorebar b{display:block;font-size:20px;color:var(--navy)}
+.scorebar span{font-size:11.5px;color:var(--muted)}
+/* question */
+.qhead{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--acc) 14%,#fff);color:var(--acc)}
+.pill.boss{background:var(--red);color:#fff}
+.qtitle{font-size:20px;font-weight:800;margin:2px 0 10px}
+.bubble{position:relative;background:#fff;border:1px solid var(--line);border-radius:18px 18px 18px 4px;padding:12px 16px;font-size:18px;font-weight:600;margin:6px 0}
+.bubble small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.bubble.reply{background:color-mix(in srgb,var(--acc) 8%,#fff);border-color:color-mix(in srgb,var(--acc) 30%,#fff);font-size:16px}
+.stem{font-size:17px;font-weight:600;margin:12px 0}
+.opts{display:grid;gap:10px}
+.opt{position:relative;overflow:hidden;font:inherit;text-align:start;border:2px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px 12px 50px;cursor:pointer;color:var(--ink);font-size:16px;font-weight:500;min-height:54px}
+[dir=rtl] .opt,.opt[dir=rtl]{padding:12px 50px 12px 14px}
+.opt .let{position:absolute;inset-inline-start:12px;top:12px;width:28px;height:28px;border-radius:8px;background:var(--bg);display:grid;place-items:center;font-weight:800;font-size:13px;color:var(--navy)}
+.opt.sel{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,#fff)}
+.opt.ok{border-color:var(--teal);background:#e6f7f5}
+.opt.ok .let{background:var(--teal);color:#fff}
+.opt.dim{opacity:.55}
+.opt .bar{position:absolute;inset-inline-start:0;bottom:0;height:4px;background:var(--acc);width:0;transition:width .6s}
+.opt .pct{float:inline-end;font-size:12.5px;font-weight:700;color:var(--muted);margin-inline-start:8px}
+.opt:disabled{cursor:default}
+.devs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.dev{position:relative;font:inherit;border:2px solid var(--line);background:#fff;border-radius:16px;padding:12px;cursor:pointer;text-align:center;color:var(--ink);overflow:hidden}
+.dev .ph{height:120px;display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle at 50% 80%,#e9eef8,#fff 70%)}
+.dev .ph img{max-height:110px;max-width:100%;object-fit:contain}
+.dev .ph .ini{width:76px;height:76px;border-radius:20px;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;font-size:22px}
+.dev .nm{font-weight:700;margin-top:8px;font-size:14.5px}
+.dev .let{position:absolute;top:8px;inset-inline-start:8px;width:26px;height:26px;border-radius:8px;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px}
+.dev.sel{border-color:var(--acc)}.dev.ok{border-color:var(--teal);background:#effaf8}.dev.dim{opacity:.55}
+.dev .bar{position:absolute;left:0;bottom:0;height:5px;background:var(--acc);width:0;transition:width .6s}
+.dev .pct{font-size:12.5px;font-weight:700;color:var(--muted)}
+.vs{align-self:center;font-weight:900;color:var(--orange)}
+.screen{display:flex;justify-content:center;margin:6px 0 12px}
+.screen svg{width:min(340px,100%);height:auto}
+.verdict{display:flex;gap:12px;align-items:center;border-radius:16px;padding:14px 16px;margin-bottom:12px;font-weight:600}
+.verdict.ok{background:#e6f7f5;color:#065f55}.verdict.no{background:#fff1ec;color:#8a2d12}
+.verdict .em{font-size:28px}.verdict .pts{margin-inline-start:auto;font-size:22px;font-weight:800}
+.breakdown{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:12px}
+.breakdown span{background:#fff;border-radius:999px;padding:2px 8px}
+.explain{margin-top:12px;background:#f7f9fd;border-radius:14px;padding:12px 14px;font-size:14.5px;white-space:pre-line}
+.multitag{display:inline-block;margin:6px 0 2px;background:#fff3df;color:#8a4b00;border:1px solid #f6d49a;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
+.fab{display:grid;gap:8px;margin-top:12px}
+.fab div{border-radius:12px;padding:10px 12px;background:#fff;border:1px solid var(--line)}
+.fab b{display:inline-block;min-width:110px;color:var(--acc)}
+.refer{margin-top:12px;border-radius:14px;padding:14px;background:#fff1ec;border:1px solid #f7c8b6;font-weight:600}
+.refer b{color:var(--red)}
+.wait{margin-top:12px;text-align:center;color:var(--muted);font-weight:600}
+.cards4{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.ucard{font:inherit;text-align:start;border:2px solid var(--line);background:#fff;border-radius:16px;padding:14px;cursor:default;color:var(--ink);position:relative;min-height:150px}
+button.ucard{cursor:pointer}
+.ucard .qt{font-size:16px;font-weight:600}
+.ucard .need{margin-top:10px;font-size:14px;font-weight:700;color:var(--acc)}
+.ucard .need.hide{color:transparent;text-shadow:0 0 10px rgba(34,57,116,.5);user-select:none}
+.ucard .need.blur{filter:blur(6px);opacity:.7}
+.ucard.hl{border-color:var(--orange)}
+.ucard .hltag{position:absolute;top:-10px;inset-inline-end:12px;background:var(--orange);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.tipflow{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;justify-content:center}
+.tipflow .st{flex:1 1 150px;background:#fff;border:2px solid color-mix(in srgb,var(--acc) 40%,#fff);border-radius:16px;padding:16px;text-align:center;font-weight:700;font-size:17px}
+.tipflow .st b{display:block;width:30px;height:30px;margin:0 auto 8px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center}
+.tipflow .ar2{align-self:center;font-size:22px;color:var(--acc)}
+.timer{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 14px}
+.timer i{display:block;height:100%;background:var(--acc);transition:width 1s linear}
+.submitbar{position:sticky;bottom:10px;margin-top:14px;display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.submitbar .hint{flex:1;font-size:13px;color:var(--muted)}
+/* boards */
+.tboard{display:grid;gap:10px}
+.trow{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.trow .rk{width:32px;height:32px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:800}
+.trow.r1 .rk{background:#ffd56a}.trow.r2 .rk{background:#e3e7ee}.trow.r3 .rk{background:#f2c9a2}
+.trow .nm{font-weight:700}
+.trow .track{height:10px;border-radius:10px;background:var(--bg);margin-top:6px;overflow:hidden}
+.trow .track i{display:block;height:100%;border-radius:10px;background:var(--c);transition:width .8s}
+.trow .sc{font-size:22px;font-weight:800;color:var(--navy);text-align:end}
+.trow .sc small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
+.trow.me{outline:3px solid var(--acc)}
+.badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.badge{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;gap:10px;align-items:center}
+.badge .ic{width:40px;flex:none}.badge b{display:block;font-size:13px}.badge span{font-size:12.5px;color:var(--muted)}
+.mvp{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px dashed var(--line);font-size:14px}
+.boardgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+/* trainer */
+.acttabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.acttabs button{flex:none;font:inherit;font-weight:700;border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px 14px;cursor:pointer;color:var(--ink)}
+.acttabs button.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff);color:var(--ink)}
+.stepper{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.stepper button{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer;color:var(--muted)}
+.stepper button.r{border-style:dashed}
+.stepper button.done{background:#e6f7f5;color:var(--teal)}
+.stepper button.now{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;margin-top:12px}
+.side{display:grid;gap:12px;align-content:start}
+.ring{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--acc) 0%,var(--bg) 0)}
+.ring b{width:64px;height:64px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:16px}
+.runrow{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;flex-wrap:wrap}
+.flipgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+.fcard{font:inherit;border:0;border-radius:16px;min-height:120px;background:linear-gradient(135deg,var(--acc),var(--navy));color:#fff;cursor:pointer;display:grid;place-items:center;align-content:center;gap:4px;box-shadow:0 6px 16px rgba(34,57,116,.2)}
+.fcard b{font-size:36px;font-weight:800}.fcard span{font-size:12px;opacity:.85}
+.fcard.used{background:#e9edf5;color:var(--muted);box-shadow:none}
+.flipped{font-size:22px;font-weight:700;margin:16px 0;padding:18px;border-radius:16px;background:color-mix(in srgb,var(--acc) 8%,#fff)}
+.modal-bg{position:fixed;inset:0;background:rgba(10,20,45,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.modal{max-width:440px;width:100%}
+.qr{display:grid;place-items:center;margin:10px 0}
+.linkbox{display:flex;gap:8px;align-items:center;background:#f3f6fb;border:1px dashed #b9c6e0;border-radius:12px;padding:10px 12px;margin:12px 0;text-align:start}
+.linkbox code{flex:1;min-width:0;font-size:14px;word-break:break-all;color:var(--navy);font-family:inherit;font-weight:600}
+.shareacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+details.qrbox{margin-top:10px}details.qrbox summary{cursor:pointer;color:var(--muted);font-size:13px}
+.qr img{width:220px;height:220px;image-rendering:pixelated}
+.code{font-size:34px;font-weight:800;letter-spacing:.06em;color:var(--navy);text-align:center}
+.small{font-size:12.5px}
+table.res{width:100%;border-collapse:collapse;font-size:13.5px}
+table.res td,table.res th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:start}
+table.res td.n{text-align:end}
+/* ---- v11 visual layer ---- */
+select.tsel{width:auto;padding:9px 12px}
+.ava{position:relative;display:inline-block;width:var(--s);height:var(--s);flex:none;border-radius:50%;overflow:hidden;box-shadow:0 6px 16px rgba(34,57,116,.22),inset 0 0 0 3px #fff;background:#e9eef8}
+.ava svg,.ava img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cust{display:flex;gap:12px;align-items:flex-end;margin:8px 0 6px;animation:rise .45s ease both}
+.cust .cbody{flex:1;min-width:0}
+.cust .cname{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 4px 6px}
+.cust .cname span{color:var(--acc)}
+.cust .bubble{margin:0;padding-inline:16px 54px;border-radius:20px 20px 20px 6px;box-shadow:0 4px 14px rgba(34,57,116,.08)}
+[dir=rtl].bubble,.cust .bubble[dir=rtl]{border-radius:20px 20px 6px 20px}
+.cust.reply{flex-direction:row}
+.cust.reply .bubble{background:color-mix(in srgb,var(--acc) 9%,#fff);border-color:color-mix(in srgb,var(--acc) 30%,#fff);font-size:16px}
+.cust.big .bubble{font-size:21px;padding-block:16px;padding-inline:20px 60px}
+.vbtn{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:16px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+.vbtn.on{animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--acc) 25%,transparent)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(0,169,155,.0)}50%{box-shadow:0 0 0 6px rgba(0,169,155,.25)}}
+.card.q{border-top:5px solid var(--acc);animation:rise .35s ease both}
+.opts .opt{padding-inline-start:62px;min-height:60px;font-weight:600;transition:transform .12s,border-color .2s,background .2s}
+.opts .opt:not(:disabled):hover{transform:translateY(-2px)}
+.opts .opt .let{inset-inline-start:0;top:0;bottom:0;height:auto;width:48px;border-radius:0;color:#fff;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.opts .opt .let::before{font-size:14px;line-height:1}
+.opt[data-k=A] .let{background:#E8532F}.opt[data-k=A] .let::before{content:"▲"}
+.opt[data-k=B] .let{background:#188CCD}.opt[data-k=B] .let::before{content:"◆"}
+.opt[data-k=C] .let{background:#F8991D}.opt[data-k=C] .let::before{content:"●"}
+.opt[data-k=D] .let{background:#1E9E6A}.opt[data-k=D] .let::before{content:"■"}
+.opt.ok{animation:glow 1.2s 2;padding-inline-end:48px}.dev.ok{animation:glow 1.2s 2}
+.opt.ok .let{background:var(--teal)!important}
+.opt.ok::after,.dev.ok::after{content:"✓";position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-weight:800;animation:pop .4s ease both}
+.dev.ok::after{top:10px;transform:none}
+.dev[data-k=A] .let{background:#E8532F}.dev[data-k=B] .let{background:#188CCD}.dev[data-k=C] .let{background:#F8991D}.dev[data-k=D] .let{background:#1E9E6A}
+.dev{transition:transform .12s,border-color .2s}.dev:not(div):hover{transform:translateY(-3px)}
+.dev .ph{height:130px;background:radial-gradient(circle at 50% 85%,#e3eaf7,#fff 72%)}
+.qtimer{--p:100;position:relative;width:52px;height:52px;flex:none}
+.qtimer svg{width:100%;height:100%;transform:rotate(-90deg)}
+.qtimer circle{fill:none;stroke:var(--line);stroke-width:4.5}
+.qtimer .fg{stroke:var(--acc);stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--p));stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.qtimer b{position:absolute;inset:0;display:grid;place-items:center;font-size:16px;font-weight:800;color:var(--navy)}
+.qtimer.low .fg{stroke:var(--red)}.qtimer.low b{color:var(--red);animation:pulse 1s infinite}
+.qhead .rt{display:flex;gap:10px;align-items:center}
+.dsteps{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.dsteps span{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--bg);color:var(--muted)}
+.dsteps span.on{background:var(--acc);color:#fff}.dsteps span.done{background:#e6f7f5;color:var(--teal)}
+.ucard .who{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:12px;font-weight:700;color:var(--muted)}
+.verdict{animation:pop .45s ease both}
+.verdict .pts{animation:pop .6s .15s ease both}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:90}
+.waitava{display:flex;justify-content:center;gap:-10px;margin-bottom:6px}
+.waitava .ava{margin:0 -8px;animation:rise .5s ease both}
+.tview .qtitle{font-size:24px}.tview .stem{font-size:19px}.tview .opt{font-size:18px}
+/* Flip & Keep */
+.flipgrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}
+.fcard{min-height:150px;border-radius:20px;background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.25),transparent 40%),linear-gradient(135deg,var(--blue),var(--navy));position:relative;overflow:hidden;transition:transform .15s}
+.fcard:not(.used):hover{transform:translateY(-4px) rotate(-1deg)}
+.fcard::after{content:"";position:absolute;inset:8px;border:2px dashed rgba(255,255,255,.35);border-radius:14px}
+.fcard .mi{font-size:22px}
+.fcard.used{background:#eef1f7}.fcard.used::after{border-color:#d5dbe8}
+.flip3d{perspective:1200px;margin:6px 0 12px}
+.flip3d .inner{position:relative;transition:transform .7s cubic-bezier(.2,.8,.2,1);transform-style:preserve-3d;min-height:300px}
+.flip3d.on .inner{transform:rotateY(180deg)}
+.flip3d .face{position:absolute;inset:0;backface-visibility:hidden;border-radius:20px;padding:18px}
+.flip3d .back{background:linear-gradient(135deg,var(--blue),var(--navy));color:#fff;display:grid;place-items:center;font-size:64px;font-weight:800}
+.flip3d .front{transform:rotateY(180deg);background:#fff;border:2px solid var(--line);overflow:auto}
+.ftimer{display:flex;gap:12px;align-items:center;margin:8px 0}
+.ftimer .qtimer{width:64px;height:64px}
+@media(max-width:860px){.tgrid,.boardgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){header.top{padding:8px 12px}header .brand b{font-size:13px}header .brand span{display:none}.wrap{padding:12px 10px 90px}.devs{grid-template-columns:repeat(2,minmax(0,1fr))}.dev .ph{height:90px}.qtitle{font-size:18px}.bubble{font-size:16px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="bgdeco"></div>
+<header class="top"><img class="logo" id="logo" alt="" hidden><div class="brand"><b id="brandT">Medical Devices Game Day</b><span id="brandS">Talent Management</span></div><div class="sp"></div><div id="topRight" class="row"></div><span id="muteWrap"></span></header>
+<main class="wrap" id="app"></main>
+<div class="toast" id="toast"></div>
+<script>
+/* ==================================================================
+   GAME ENGINE — shared by the Apps Script backend (Code.gs) and the
+   in-browser demo. All game rules live here; storage comes from DB.
+   ================================================================== */
+function makeEngine(DB) {
+  var SPEED = [50, 30, 20], STREAK_BONUS = 20, BASE = 100;
+  // No speed bonus where we reward reasoning over speed (asking and recommending).
+  var NOSPEED = { detective: 1, duel: 1 };
+  // A question whose correct answer has more than one letter (e.g. 'AC') is multi-select: the player must pick exactly that set.
+  function isMulti(it) { return String(it.correct || '').length > 1; }
+  function letters(ch) { return String(ch || '').split(''); }
+
+  function now() { return Date.now(); }
+  function code(n) { var c = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', s = ''; for (var i = 0; i < n; i++) s += c.charAt(Math.floor(Math.random() * c.length)); return s; }
+  function fail(m) { throw new Error(m); }
+  function acts() { return DB.activities(); }
+  function itemsOf(a) { return DB.items().filter(function (x) { return x.activity === a; }).sort(function (x, y) { return x.order - y.order; }); }
+  function itemById(id) { var all = DB.items(); for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i]; return null; }
+  function needTrainer(p) { var u = DB.getToken(p.token); if (!u) fail('AUTH'); var i = String(u).lastIndexOf('|'); return i < 0 ? { name: u, code: 'MD', admin: true } : { name: u.slice(0, i), code: u.slice(i + 1), admin: u.slice(i + 1) === 'ADMIN' }; }
+  // Each session keeps its own list of teams (4, 5 or 6 of the Teams tab).
+  function runTeams(s) { var all = DB.teams(), n = Number(s && s.nTeams) || all.length; return all.slice(0, Math.max(2, Math.min(all.length, n))); }
+  function own(p) { var tr = needTrainer(p), s = DB.getState(String(p.runId || '').toUpperCase()); if (!canSee(tr, s)) fail('This session belongs to another trainer'); return tr; }
+  function canSee(tr, s) { return tr.admin || !s || !s.owner || s.owner === tr.code; }
+  function getState(runId) { var s = DB.getState(String(runId || '').toUpperCase()); if (!s) fail('Session not found'); return s; }
+  function bump(s) { s.v = (s.v || 0) + 1; return s; }
+
+  function pub(it, phase, shown) {
+    if (!it) return null;
+    var o = { id: it.id, activity: it.activity, kind: it.kind, round: it.round, title: it.title, customer: it.customer, reply: it.reply,
+      stem: it.stem, screen: it.screen, opts: it.opts, diff: it.diff, badge: it.badge, tip: it.tip, multi: isMulti(it), persona: it.persona || '' };
+    if (it.kind === 'reflect') o.cards = it.cards.map(function (c, i) { return { q: c.q, hl: c.hl, p: c.p || '', need: (shown === 'all' || (shown || []).indexOf(i) >= 0) ? c.need : '' }; });
+    if (phase === 'revealed') { o.correct = it.correct; o.explanation = it.explanation; o.fab = it.fab; o.refer = it.refer; }
+    return o;
+  }
+
+  function teamBoard(runId) {
+    var players = DB.getPlayers(runId), awards = DB.getAwards(runId), teams = runTeams(DB.getState(runId));
+    var rows = teams.map(function (t) {
+      var mem = players.filter(function (p) { return p.team === t.name; });
+      var active = mem.filter(function (p) { return p.answered > 0; });
+      var sum = active.reduce(function (a, p) { return a + p.points; }, 0);
+      var avg = active.length ? Math.round(sum / active.length) : 0;
+      var aw = awards.filter(function (a) { return a.team === t.name; }).reduce(function (a, x) { return a + Number(x.points || 0); }, 0);
+      return { team: t.name, color: t.color, avg: avg, awards: aw, score: avg + aw, members: mem.length };
+    }).sort(function (a, b) { return b.score - a.score; });
+    rows.forEach(function (r, i) { r.r = i + 1; });
+    var ind = players.slice().sort(function (a, b) { return b.points - a.points || a.joined - b.joined; })
+      .map(function (p, i) { return { k: p.pid, n: p.name, team: p.team, p: p.points, s: p.streak, r: i + 1 }; });
+    function top(key) { var best = null; players.forEach(function (p) { if ((p[key] || 0) > 0 && (!best || p[key] > best[key] || (p[key] === best[key] && p.points > best.points))) best = p; }); return best ? { n: best.name, team: best.team, v: best[key] } : null; }
+    return { teams: rows, players: ind, badges: { asker: top('asker'), screen: top('screen'), safety: top('safety') } };
+  }
+
+  function outline(s) {
+    return itemsOf(s.activity).map(function (it) { return { id: it.id, label: it.title, kind: it.kind, round: it.round, done: !!(s.done || {})[it.id] }; });
+  }
+
+  function goTo(s, idx) {
+    var list = itemsOf(s.activity);
+    if (!list.length) fail('No items in this activity');
+    idx = Math.max(0, Math.min(list.length - 1, idx));
+    var it = list[idx];
+    s.idx = idx; s.itemId = it.id; s.shown = []; s.reveal = null;
+    if (it.kind === 'question') {
+      if ((s.done || {})[it.id]) { s.phase = 'revealed'; s.reveal = DB.getReveal(s.runId, it.id); }
+      else { s.phase = 'open'; s.openedAt = now(); }
+    } else s.phase = 'reflection';
+    return bump(s);
+  }
+
+  function reveal(s) {
+    var it = itemById(s.itemId); if (!it || it.kind !== 'question') return s;
+    var ans = DB.getAnswers(s.runId, it.id), players = DB.getPlayers(s.runId), byId = {};
+    players.forEach(function (p) { byId[p.pid] = p; });
+    var counts = {}; Object.keys(it.opts).forEach(function (k) { counts[k] = 0; });
+    var ok = ans.filter(function (a) { letters(a.choice).forEach(function (k) { counts[k] = (counts[k] || 0) + 1; }); return a.choice === it.correct; }).sort(function (a, b) { return a.ts - b.ts; });
+    var pts = {}, top = [];
+    ans.forEach(function (a) {
+      var p = byId[a.pid]; if (!p) return;
+      p.answered = (p.answered || 0) + 1;
+      if (a.choice === it.correct) {
+        var rank = ok.indexOf(a), base = BASE * (it.diff || 1), sp = !NOSPEED[it.activity] && rank >= 0 && rank < 3 ? SPEED[rank] : 0;
+        p.streak = (p.streak || 0) + 1;
+        var sb = p.streak >= 2 ? STREAK_BONUS : 0;
+        p.points = (p.points || 0) + base + sp + sb; p.correct = (p.correct || 0) + 1;
+        if (it.badge) p[it.badge] = (p[it.badge] || 0) + 1;
+        pts[p.pid] = [base, sp, sb, p.streak];
+        if (sp) top.push({ n: p.name, team: p.team, s: Math.max(0, Math.round((a.ts - (s.openedAt || a.ts)) / 100) / 10), b: sp });
+      } else { p.streak = 0; pts[p.pid] = [0, 0, 0, 0]; }
+    });
+    DB.setPlayers(s.runId, players);
+    var rv = { correct: it.correct, counts: counts, top: top, pts: pts, answered: ans.length, okN: ok.length, multi: isMulti(it) };
+    DB.saveReveal(s.runId, it.id, rv);
+    s.reveal = rv; s.phase = 'revealed'; s.done = s.done || {}; s.done[it.id] = 1; s.lbv = (s.lbv || 0) + 1;
+    return bump(s);
+  }
+
+  var A = {
+    config: function () { return { title: DB.config().title, org: DB.config().org, teams: DB.teams(), activities: acts(), presets: DB.presets() }; },
+    login: function (p) { var m = DB.auth(String(p.username || '').trim(), String(p.password || '')); if (!m) fail('Wrong username or password'); if (typeof m === 'string') m = { name: m, code: 'MD' }; var t = code(24); DB.setToken(t, m.name + '|' + m.code); return { token: t, name: m.name, code: m.code }; },
+    runs: function (p) { var tr = needTrainer(p); return { runs: DB.listRuns().map(function (r) { var s = DB.getState(r.runId) || {}; return { runId: r.runId, created: r.created, phase: s.phase, activity: s.activity, owner: s.owner || '', nTeams: runTeams(s).length, participants: DB.getPlayers(r.runId).length }; }).filter(function (r) { return tr.admin || !r.owner || r.owner === tr.code; }).reverse() }; },
+    createRun: function (p) {
+      var tr = needTrainer(p), pre = String(tr.code || 'MD').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'MD';
+      var nT = Math.max(2, Math.min(DB.teams().length, Number(p.nTeams) || DB.teams().length));
+      return DB.lock(function () {
+        var mine = DB.listRuns().filter(function (r) { return r.runId.indexOf(pre + '-') === 0; }).length, id;
+        do { mine++; id = pre + '-' + ('00' + mine).slice(-3); } while (DB.getState(id));
+        DB.addRun({ runId: id, created: now() });
+        DB.setState(id, { runId: id, v: 1, lbv: 0, phase: 'lobby', activity: '', idx: -1, itemId: '', shown: [], done: {}, reveal: null, owner: pre, trainer: tr.name, nTeams: nT });
+        return { runId: id };
+      });
+    },
+    join: function (p) {
+      var s = getState(p.runId), name = String(p.name || '').trim().slice(0, 40), team = String(p.team || '');
+      if (!name) fail('Please enter your name');
+      if (!runTeams(s).some(function (t) { return t.name === team; })) fail('Please choose your team');
+      return DB.lock(function () {
+        var ps = DB.getPlayers(s.runId);
+        var me = p.pid ? ps.filter(function (x) { return x.pid === p.pid; })[0] : null;
+        if (me) { me.name = name; me.team = team; DB.setPlayers(s.runId, ps); }
+        else { me = { pid: code(10), name: name, team: team, emp: String(p.emp || ''), joined: now(), points: 0, streak: 0, correct: 0, answered: 0, asker: 0, screen: 0, safety: 0 }; DB.addPlayer(s.runId, me); }
+        return { pid: me.pid, name: me.name, team: me.team };
+      });
+    },
+    state: function (p) {
+      var s = getState(p.runId);
+      if (p.v && Number(p.v) === s.v) return { same: true, lbv: s.lbv };
+      var it = itemById(s.itemId), act = acts().filter(function (a) { return a.key === s.activity; })[0] || null;
+      var list = s.activity ? itemsOf(s.activity) : [];
+      var mine = null;
+      if (p.pid && it && it.kind === 'question') { var a = DB.getAnswers(s.runId, it.id).filter(function (x) { return x.pid === p.pid; })[0]; if (a) mine = a.choice; }
+      var st = { v: s.v, lbv: s.lbv, phase: s.phase, activity: s.activity, idx: s.idx, itemId: s.itemId, shown: s.shown, openedAt: s.openedAt, nTeams: runTeams(s).length, trainer: s.trainer || '' };
+      if (s.phase === 'revealed') st.reveal = s.reveal;
+      var qn = 0; for (var i = 0; i <= s.idx && i < list.length; i++) if (list[i].kind === 'question') qn++;
+      return { state: st, item: pub(it, s.phase, s.shown), act: act, total: list.filter(function (x) { return x.kind === 'question'; }).length, qn: qn, mine: mine };
+    },
+    answer: function (p) {
+      var s = getState(p.runId);
+      if (s.phase !== 'open' || s.itemId !== p.itemId) fail('Voting is closed');
+      var it = itemById(p.itemId); if (!it) fail('Invalid choice');
+      if (isMulti(it)) { var ls = letters(p.choice); if (!ls.length || ls.some(function (k) { return !it.opts[k]; }) || ls.slice().sort().join('') !== p.choice || ls.length !== Object.keys(ls.reduce(function (o, k) { o[k] = 1; return o; }, {})).length) fail('Invalid choice'); }
+      else if (!it.opts[p.choice]) fail('Invalid choice');
+      return DB.lock(function () {
+        if (!DB.getPlayers(s.runId).some(function (x) { return x.pid === p.pid; })) fail('NOJOIN');
+        if (!DB.markAnswer(s.runId, it.id, p.pid)) fail('Already answered');
+        DB.addAnswer({ runId: s.runId, itemId: it.id, pid: p.pid, choice: p.choice, ts: now() });
+        return { choice: p.choice };
+      });
+    },
+    tstate: function (p) {
+      own(p);
+      var s = getState(p.runId), it = itemById(s.itemId), live = {};
+      var liveN = 0;
+      if (it && it.kind === 'question') { Object.keys(it.opts).forEach(function (k) { live[k] = 0; }); DB.getAnswers(s.runId, it.id).forEach(function (a) { liveN++; letters(a.choice).forEach(function (k) { live[k] = (live[k] || 0) + 1; }); }); }
+      var ps = DB.getPlayers(s.runId);
+      return { state: s, item: it ? pub(it, 'revealed', 'all') : null, outline: s.activity ? outline(s) : [], live: live, liveN: liveN,
+        participants: ps.map(function (x) { return { n: x.name, team: x.team }; }), activities: acts(), teams: runTeams(s), presets: DB.presets() };
+    },
+    advance: function (p) {
+      own(p);
+      return DB.lock(function () {
+        var s = getState(p.runId), op = p.op;
+        if (op === 'activity') { if (s.phase === 'open') reveal(s); s.activity = p.to; s.done = s.done || {}; goTo(s, 0); }
+        else if (op === 'goto') { if (s.phase === 'open') reveal(s); goTo(s, Number(p.to)); }
+        else if (op === 'reveal') { if (s.phase === 'open') reveal(s); }
+        else if (op === 'card') { s.shown = Number(p.to) < 0 ? 'all' : (s.shown === 'all' ? 'all' : (s.shown || []).concat([Number(p.to)])); bump(s); }
+        else if (op === 'end') { if (s.phase === 'open') reveal(s); s.phase = 'ended'; bump(s); }
+        else if (op === 'reopen') { s.phase = s.activity ? 'reflection' : 'lobby'; if (s.activity) goTo(s, s.idx); else bump(s); }
+        else if (op === 'lobby') { if (s.phase === 'open') reveal(s); s.phase = 'lobby'; s.activity = ''; s.itemId = ''; s.idx = -1; bump(s); }
+        DB.setState(s.runId, s);
+        return { v: s.v };
+      });
+    },
+    award: function (p) {
+      own(p);
+      var s = getState(p.runId);
+      if (!runTeams(DB.getState(p.runId)).some(function (t) { return t.name === p.team; })) fail('Unknown team');
+      return DB.lock(function () {
+        DB.addAward({ runId: s.runId, team: p.team, points: Number(p.points) || 0, reason: String(p.reason || '').slice(0, 60), ts: now() });
+        s = getState(p.runId); s.lbv = (s.lbv || 0) + 1; bump(s); DB.setState(s.runId, s);
+        return { lbv: s.lbv };
+      });
+    },
+    awards: function (p) { own(p); return { awards: DB.getAwards(String(p.runId).toUpperCase()) }; },
+    board: function (p) {
+      var s = getState(p.runId);
+      if (p.lbv !== undefined && p.lbv !== '' && Number(p.lbv) === s.lbv) return { same: true };
+      var b = teamBoard(s.runId); b.lbv = s.lbv; b.phase = s.phase; b.activity = s.activity;
+      var played = {}; DB.items().forEach(function (it) { if ((s.done || {})[it.id]) played[it.activity] = 1; }); b.played = Object.keys(played);
+      var aw = DB.getAwards(s.runId); b.recent = aw.slice(-4).reverse().map(function (a) { return { team: a.team, reason: a.reason, points: a.points }; });
+      b.sprint = aw.some(function (a) { return /sprint/i.test(a.reason); }); b.flip = aw.some(function (a) { return /flip/i.test(a.reason); });
+      return b;
+    },
+    results: function (p) {
+      own(p);
+      var s = getState(p.runId), b = teamBoard(s.runId);
+      var items = DB.items().filter(function (it) { return it.kind === 'question' && (s.done || {})[it.id]; }).map(function (it) {
+        var rv = DB.getReveal(s.runId, it.id) || { counts: {}, answered: 0 };
+        var c = rv.okN !== undefined ? rv.okN : (rv.counts[it.correct] || 0);
+        return { activity: it.activity, label: it.title, round: it.round, correct: it.correct, counts: rv.counts, answered: rv.answered || 0, ok: c };
+      });
+      b.items = items; b.awards = DB.getAwards(s.runId); return b;
+    }
+  };
+
+  return {
+    handle: function (p) {
+      var fn = A[p.action]; if (!fn) fail('Unknown action');
+      return fn(p);
+    }
+  };
+}
+
+/* Recognition medallions (SVG) – United Pharmacy palette */
+const BADGE_DEF = {
+  champion: { c1: '#FFC94A', c2: '#F8991D', label: 'Champion Team', ar: 'الفريق البطل',
+    icon: '<path d="M-14-16h28v8a14 14 0 0 1-28 0z" fill="#fff"/><path d="M-14-12h-7a7 7 0 0 0 7 10M14-12h7a7 7 0 0 1-7 10" stroke="#fff" stroke-width="3.5" fill="none"/><rect x="-3" y="6" width="6" height="7" fill="#fff"/><rect x="-10" y="13" width="20" height="5" rx="2" fill="#fff"/>' },
+  mvp: { c1: '#5CC3F0', c2: '#188CCD', label: 'MVP', ar: 'اللاعب الأعلى نقاطاً',
+    icon: '<path d="M0-19l5.6 11.6 12.7 1.8-9.2 9 2.2 12.7L0 10.1l-11.3 6 2.2-12.7-9.2-9 12.7-1.8z" fill="#fff"/>' },
+  asker: { c1: '#3ED2C3', c2: '#00A99B', label: 'Sharp Asker', ar: 'السائل الذكي',
+    icon: '<circle cx="-4" cy="-4" r="11" stroke="#fff" stroke-width="4.5" fill="none"/><path d="M4 4l11 11" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M-8-6a5 5 0 0 1 5-4" stroke="#fff" stroke-width="2.5" stroke-linecap="round" fill="none"/>' },
+  screen: { c1: '#4FA9F0', c2: '#223974', label: 'Screen Master', ar: 'خبير القراءات',
+    icon: '<rect x="-17" y="-14" width="34" height="24" rx="5" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M2-11l-9 11h7l-3 9 9-12h-7z" fill="#F8991D"/><rect x="-6" y="13" width="12" height="4" rx="2" fill="#fff"/>' },
+  safety: { c1: '#4CC98E', c2: '#1E9E6A', label: 'Safety Hero', ar: 'بطل السلامة',
+    icon: '<path d="M0-19l16 6v9c0 11-7 19-16 23C-9 15-16 7-16-4v-9z" fill="#fff"/><path d="M-7 1l5 5 9-11" stroke="#1E9E6A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' }
+};
+function badgeSVG(kind, size) {
+  const b = BADGE_DEF[kind] || BADGE_DEF.mvp, id = 'g' + kind + Math.random().toString(36).slice(2, 7);
+  return `<svg viewBox="-60 -60 120 140" width="${size}" height="${Math.round(size * 140 / 120)}" role="img" aria-label="${b.label}">
+  <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b.c1}"/><stop offset="1" stop-color="${b.c2}"/></linearGradient></defs>
+  <path d="M-30 30l-14 46 16-8 10 14 12-44z" fill="${b.c2}"/><path d="M30 30l14 46-16-8-10 14-12-44z" fill="${b.c2}"/>
+  <path d="M-30 30l-14 46 16-8 10 14 12-44z" fill="#000" opacity=".15"/>
+  ${Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2; return `<circle cx="${(52 * Math.cos(a)).toFixed(1)}" cy="${(52 * Math.sin(a)).toFixed(1)}" r="8" fill="url(#${id})"/>`; }).join('')}
+  <circle r="52" fill="url(#${id})"/><circle r="42" fill="#fff" opacity=".95"/><circle r="36" fill="#223974"/>
+  <circle r="36" fill="none" stroke="url(#${id})" stroke-width="2.5"/>
+  <g transform="scale(1.05)">${b.icon}</g></svg>`;
+}
+
+const SEED = {"teams": [{"name": "Falcons", "color": "#E8532F"}, {"name": "Oasis", "color": "#188CCD"}, {"name": "Pearls", "color": "#00A99B"}, {"name": "Palms", "color": "#F8991D"}, {"name": "Horizon", "color": "#1E9E6A"}, {"name": "Comets", "color": "#38C6F4"}], "activities": [{"key": "radar", "title": "Device Radar", "sub": "Stage 1 · REVIEW – the key features of every device", "color": "#223974", "stage": "REVIEW"}, {"key": "detective", "title": "Counter Detective", "sub": "Stage 2 · DISCOVER – ask the right question before you recommend", "color": "#188CCD", "stage": "DISCOVER"}, {"key": "duel", "title": "Best Match", "sub": "Stage 3 · RECOMMEND – one customer, the best device (or refer)", "color": "#F8991D", "stage": "RECOMMEND"}], "presets": [{"reason": "Flip & Keep – full answer", "points": 300}, {"reason": "Flip & Keep – partial", "points": 150}, {"reason": "Flip & Keep – steal", "points": 100}, {"reason": "Best reflection answer", "points": 50}, {"reason": "Teach-back bonus", "points": 100}], "items": [{"activity": "radar", "kind": "question", "round": "Diabetes", "title": "Talking meter", "customer": "", "reply": "", "stem": "أيّ جهاز سكر ينطق النتيجة بصوت مسموع ويكررها؟", "screen": {}, "opts": {"A": {"t": "Accu-Chek Instant", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/a/c/accu-chek_instant_glucometer.png"}, "B": {"t": "EASYMAX Voice", "img": "easymax-voice.webp"}, "C": {"t": "OneTouch Select Plus Flex", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/o/n/one_touch_select_plus_flex_blood_glucose_monitoring_device.webp"}}, "correct": "B", "diff": 1, "explanation": "EASYMAX Voice: voice guidance, spoken result and test-result repeating.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-01", "order": 1}, {"activity": "radar", "kind": "question", "round": "Diabetes", "title": "One piece for 14 days", "customer": "", "reply": "", "stem": "أيّ جهاز CGM يجمع الحساس والمرسل في قطعة واحدة لمدة 14 يومًا ودون شحن؟", "screen": {}, "opts": {"A": {"t": "HiPPO H1", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/215412.jpg"}, "B": {"t": "TouchCare Nano CGM", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213787.webp"}}, "correct": "A", "diff": 1, "explanation": "HiPPO H1 = all-in-one 14-day unit. TouchCare Nano has a reusable rechargeable transmitter.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-02", "order": 2}, {"activity": "radar", "kind": "question", "round": "Diabetes", "title": "SmartGuard", "customer": "", "reply": "", "stem": "أيّ مضخة إنسولين تعمل بأنبوب وتضبط جرعة الـ Basal كل 5 دقائق (SmartGuard)؟", "screen": {}, "opts": {"A": {"t": "MiniMed 780G", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-sl-004.webp"}, "B": {"t": "TouchCare Nano Pump", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213789.webp"}}, "correct": "A", "diff": 1, "explanation": "MiniMed 780G is a tubed pump with SmartGuard; TouchCare Nano is a tubeless patch pump.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-03", "order": 3}, {"activity": "radar", "kind": "question", "round": "Diabetes", "title": "Where does a CGM measure?", "customer": "", "reply": "", "stem": "جهاز الـ CGM يقيس الجلوكوز في:", "screen": {}, "opts": {"A": {"t": "الدم الشعيري", "img": ""}, "B": {"t": "السائل بين الخلايا (Interstitial fluid)", "img": ""}, "C": {"t": "اللعاب", "img": ""}, "D": {"t": "البول", "img": ""}}, "correct": "B", "diff": 1, "explanation": "That is why CGM can lag behind a fingerstick when glucose changes fast.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-04", "order": 4}, {"activity": "radar", "kind": "question", "round": "Diabetes", "title": "Reused or replaced?", "customer": "", "reply": "", "stem": "في مضخة TouchCare Nano، ما الجزء الذي يُعاد استخدامه؟", "screen": {}, "opts": {"A": {"t": "الـ Reservoir Patch (الخزان)", "img": ""}, "B": {"t": "الـ Pump Base", "img": ""}, "C": {"t": "الإبرة", "img": ""}, "D": {"t": "اللاصقة", "img": ""}}, "correct": "B", "diff": 1, "explanation": "The pump base is reused; the reservoir patch is replaced at every change.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-05", "order": 5}, {"activity": "radar", "kind": "question", "round": "Respiratory", "title": "Travel nebuliser", "customer": "", "reply": "", "stem": "أيّ جهاز جلسات (Nebuliser) صغير بضاغط دقيق ومناسب للسفر؟", "screen": {}, "opts": {"A": {"t": "Microlife NEB 210", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-026.png"}, "B": {"t": "Microlife NEB 150 MINI", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/r/e/resq_microlife_nebulizer_150_mini.webp"}, "C": {"t": "Beurer IH 18", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_compressor_nebulizer_ih_18.jpg"}}, "correct": "B", "diff": 1, "explanation": "NEB 150 MINI: Micro-Compressor Technology – compact and easy to carry; 0.30 mL/min; nebuliser holder on the back.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-06", "order": 6}, {"activity": "radar", "kind": "question", "round": "Respiratory", "title": "Ten litres", "customer": "", "reply": "", "stem": "أيّ جهاز أكسجين يصل إلى 10 لترات في الدقيقة؟", "screen": {}, "opts": {"A": {"t": "Yuwell 8F-5A", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-102.webp"}, "B": {"t": "Yuwell 7F-10", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-103.webp"}}, "correct": "B", "diff": 1, "explanation": "8F-5A goes up to 5 L/min; 7F-10 up to 10 L/min.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-07", "order": 7}, {"activity": "radar", "kind": "question", "round": "Respiratory", "title": "Bi-Level", "customer": "", "reply": "", "stem": "أيّ جهاز PAP يدعم Bi-Level و5 أوضاع؟", "screen": {}, "opts": {"A": {"t": "Yuwell YH-550", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-104.webp"}, "B": {"t": "Yuwell YH-825", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-105.webp"}}, "correct": "B", "diff": 1, "explanation": "YH-825: CPAP, S, T, ST, VGPS. YH-550: CPAP / APAP.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-08", "order": 8}, {"activity": "radar", "kind": "question", "round": "Respiratory", "title": "What comes out?", "customer": "", "reply": "", "stem": "جهاز الجلسات (Nebuliser) يُخرج:", "screen": {}, "opts": {"A": {"t": "بخار ماء ساخن", "img": ""}, "B": {"t": "رذاذًا دقيقًا من الدواء الموصوف (Aerosol)", "img": ""}, "C": {"t": "مسحوقًا جافًا", "img": ""}, "D": {"t": "أكسجين", "img": ""}}, "correct": "B", "diff": 1, "explanation": "Aerosol of a prescribed medicine – not steam.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-09", "order": 9}, {"activity": "radar", "kind": "question", "round": "Respiratory", "title": "Ramp", "customer": "", "reply": "", "stem": "ما وظيفة خاصية الـ Ramp في جهاز الـ CPAP؟", "screen": {}, "opts": {"A": {"t": "ترفع الضغط إلى أقصى حد", "img": ""}, "B": {"t": "تبدأ بضغط منخفض وتزيده تدريجيًا حتى ينام المريض", "img": ""}, "C": {"t": "تُطفئ جهاز الترطيب", "img": ""}, "D": {"t": "تقيس نسبة الـ SpO₂", "img": ""}}, "correct": "B", "diff": 1, "explanation": "Ramp starts at a lower pressure and rises gradually to the set level, helping the patient adapt at the start of sleep (adjustable 0–45 min on YH-825).", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-10", "order": 10}, {"activity": "radar", "kind": "question", "round": "Hypertension", "title": "Four users", "customer": "", "reply": "", "stem": "أيّ جهاز ضغط يحفظ قراءات 4 مستخدمين وفيه خاصية Scan & Save؟", "screen": {}, "opts": {"A": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Granzia Astro Pro", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/g/r/granzia_astro_blood_pressure_monitor_3_.png"}}, "correct": "B", "diff": 1, "explanation": "Beurer BM 27: 4 users × 30 memories, morning/evening averages, Scan & Save.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-11", "order": 11}, {"activity": "radar", "kind": "question", "round": "Hypertension", "title": "Movement Detection", "customer": "", "reply": "", "stem": "أيّ جهاز ضغط للمعصم فيه خاصية Movement Detection؟", "screen": {}, "opts": {"A": {"t": "Rossmax S150", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/i/m/image23.jpg"}, "B": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}, "C": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}}, "correct": "A", "diff": 1, "explanation": "Rossmax S150 Smart Wrist: Smart Sense + Movement Detection.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-12", "order": 12}, {"activity": "radar", "kind": "question", "round": "Hypertension", "title": "Cuff range", "customer": "", "reply": "", "stem": "مقاس الكُفّة العادية في Microlife B2 Basic:", "screen": {}, "opts": {"A": {"t": "17–22 سم", "img": ""}, "B": {"t": "22–42 سم", "img": ""}, "C": {"t": "32–52 سم", "img": ""}, "D": {"t": "مقاس واحد للجميع", "img": ""}}, "correct": "B", "diff": 1, "explanation": "Measure the arm before choosing: a too-small cuff can raise the reading.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-13", "order": 13}, {"activity": "radar", "kind": "question", "round": "Hypertension", "title": "Before measuring", "customer": "", "reply": "", "stem": "قبل قياس الضغط، كم دقيقة يتجنب القهوة والتدخين والمجهود؟", "screen": {}, "opts": {"A": {"t": "5 دقائق", "img": ""}, "B": {"t": "10 دقائق", "img": ""}, "C": {"t": "30 دقيقة", "img": ""}, "D": {"t": "ساعتان", "img": ""}}, "correct": "C", "diff": 1, "explanation": "Plus 5 minutes of rest, back supported, feet flat, arm at heart level, no talking.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-14", "order": 14}, {"activity": "radar", "kind": "question", "round": "Hypertension", "title": "500 readings", "customer": "", "reply": "", "stem": "أيّ جهاز ضغط للذراع يحفظ حتى 500 قراءة موزعة على مستخدمَين اثنين؟", "screen": {}, "opts": {"A": {"t": "Granzia Astro Pro", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/g/r/granzia_astro_blood_pressure_monitor_3_.png"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}}, "correct": "A", "diff": 1, "explanation": "Granzia Astro Pro: up to 500 readings in total, shared between 2 users (not 500 each), plus the average of the last 3. Beurer BM 27 = 4 users × 30; Microlife B2 Basic = last 30 readings.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-15", "order": 15}, {"activity": "detective", "kind": "question", "round": "Diabetes", "title": "Case 1 · Ask", "customer": "أريد جهاز سكر جيدًا", "reply": "", "stem": "دورك – ماذا تسأل أولًا؟", "screen": {}, "opts": {"A": {"t": "لدينا جهاز عليه عرض اليوم، هل تأخذه؟", "img": ""}, "B": {"t": "لمن الجهاز، وكم مرة يقيس السكر في اليوم؟", "img": ""}, "C": {"t": "هل تريد ماركة معينة؟", "img": ""}, "D": {"t": "كم ميزانيتك؟", "img": ""}}, "correct": "B", "diff": 1, "explanation": "Start with the user and the testing routine – they decide the device type.", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "khalid", "id": "CD-01", "order": 1}, {"activity": "detective", "kind": "question", "round": "Diabetes", "title": "Case 1 · Follow-up", "customer": "أريد جهاز سكر جيدًا", "reply": "لوالدي، عمره 72 عامًا ويقيس مرتين في اليوم، لكن نظره ضعيف", "stem": "سؤال المتابعة – ماذا تسأل الآن؟", "screen": {}, "opts": {"A": {"t": "هل يستخدم الإنسولين؟", "img": ""}, "B": {"t": "هل تريد الجهاز بالبلوتوث؟", "img": ""}, "C": {"t": "هل يستطيع وضع قطرة الدم على الشريط بنفسه أم يساعده أحد؟", "img": ""}, "D": {"t": "مع أيّ طبيب يتابع؟", "img": ""}}, "correct": "C", "diff": 2, "explanation": "Poor vision + self-testing → can he handle the strip and the blood drop? This decides a voice meter and whether a helper is needed.", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "khalid", "id": "CD-02", "order": 2}, {"activity": "detective", "kind": "question", "round": "Diabetes", "title": "Case 1 · Recommend", "customer": "أريد جهاز سكر جيدًا", "reply": "نظره ضعيف ويريد أن يقيس بنفسه", "stem": "بناءً على ما عرفته، بماذا تنصح؟", "screen": {}, "opts": {"A": {"t": "Accu-Chek Instant", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/a/c/accu-chek_instant_glucometer.png"}, "B": {"t": "OneTouch Select Plus Flex", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/o/n/one_touch_select_plus_flex_blood_glucose_monitoring_device.webp"}, "C": {"t": "EASYMAX Voice", "img": "easymax-voice.webp"}}, "correct": "C", "diff": 2, "explanation": "Voice guidance + spoken result + test-result repeating → he hears the result instead of reading it.", "fab": {"f": "Voice guidance, spoken result, test result repeating", "a": "Hears the result instead of reading it", "b": "Tests independently and confidently at home"}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "khalid", "id": "CD-03", "order": 3}, {"activity": "detective", "kind": "reflect", "round": "Diabetes", "title": "Case 1 · Unmask", "customer": "أريد جهاز سكر جيدًا", "reply": "", "stem": "Same sentence – different customers. What does each one really need?", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [{"q": "ابني عمره 8 سنوات، مصاب بالنوع الأول ويكره الوخز", "need": "CGM – alerts & data sharing (HiPPO H1 / TouchCare Nano)", "hl": false, "p": "abu_saad"}, {"q": "والدي نظره ضعيف ولا يرى الرقم", "need": "Voice glucometer – EASYMAX Voice", "hl": true, "p": "khalid"}, {"q": "أريد إرسال القراءات للطبيب عبر الجوال", "need": "Bluetooth meter + app (OneTouch Reveal / mySugr)", "hl": false, "p": "abdullah"}, {"q": "أنا على مضخة Medtrum", "need": "Compatible CGM – TouchCare Nano CGM", "hl": false, "p": "faisal"}], "tip": [], "persona": "khalid", "id": "CD-04", "order": 4}, {"activity": "detective", "kind": "tip", "round": "Diabetes", "title": "Case 1 · Tip", "customer": "", "reply": "", "stem": "Key tip", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": ["لمن الجهاز؟", "كيف يقيس الآن وما الصعب عليه؟", "رشّح الجهاز + المستلزمات"], "persona": "khalid", "id": "CD-05", "order": 5}, {"activity": "detective", "kind": "question", "round": "Respiratory", "title": "Case 2 · Ask", "customer": "أريد جهاز بخار", "reply": "", "stem": "دورك – ماذا تسأل أولًا؟", "screen": {}, "opts": {"A": {"t": "تريد الصغير أم الكبير؟", "img": ""}, "B": {"t": "لمن هذه الجلسات، وهل معك وصفة بالدواء؟", "img": ""}, "C": {"t": "هل تريد قناع أطفال؟", "img": ""}, "D": {"t": "كم مرة ستستخدمه في اليوم؟", "img": ""}}, "correct": "B", "diff": 1, "explanation": "A nebuliser delivers a prescribed medicine as aerosol, not steam – confirm the user and the prescription first.", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "umm_yousef", "id": "CD-06", "order": 6}, {"activity": "detective", "kind": "question", "round": "Respiratory", "title": "Case 2 · Follow-up", "customer": "أريد جهاز بخار", "reply": "لابني عمره 5 سنوات ومعي وصفة، ونسافر كل شهر", "stem": "سؤال المتابعة – ماذا تسأل الآن؟", "screen": {}, "opts": {"A": {"t": "هل سيُستخدم أكثر في البيت أم في السفر؟ وهل سيكون لكل شخص قناعه الخاص؟", "img": ""}, "B": {"t": "هل تريد لونًا معينًا؟", "img": ""}, "C": {"t": "هل يبكي ابنك وقت الجلسة؟", "img": ""}, "D": {"t": "هل عندك جهاز قديم؟", "img": ""}}, "correct": "A", "diff": 2, "explanation": "Place of use and number of users decide the device and the masks.", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "umm_yousef", "id": "CD-07", "order": 7}, {"activity": "detective", "kind": "question", "round": "Respiratory", "title": "Case 2 · Recommend", "customer": "أريد جهاز بخار", "reply": "نسافر كل شهر", "stem": "أغلب الاستخدام في السفر. بماذا تنصح؟", "screen": {}, "opts": {"A": {"t": "Microlife NEB 210", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-026.png"}, "B": {"t": "Microlife NEB 150 MINI", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/r/e/resq_microlife_nebulizer_150_mini.webp"}, "C": {"t": "Beurer IH 18", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_compressor_nebulizer_ih_18.jpg"}}, "correct": "B", "diff": 2, "explanation": "Compact micro-compressor – easy to carry. Separate mask for each user.", "fab": {"f": "Micro-Compressor Technology; 0.30 mL/min; carrying bag", "a": "Small and light to carry", "b": "Sessions on time even when travelling"}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "umm_yousef", "id": "CD-08", "order": 8}, {"activity": "detective", "kind": "reflect", "round": "Respiratory", "title": "Case 2 · Unmask", "customer": "أريد جهاز بخار", "reply": "", "stem": "Same sentence – different customers. What does each one really need?", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [{"q": "نسافر كثيرًا", "need": "Portable nebuliser + personal masks – NEB 150 MINI", "hl": true, "p": "umm_yousef"}, {"q": "أريد بخار ماء ساخن للزكام", "need": "Not a nebuliser need – aerosol of a prescribed medicine, not steam", "hl": false, "p": "lama"}, {"q": "والدي يلهث والطبيب وصف له الأكسجين", "need": "Oxygen concentrator per prescribed flow (8F-5A ≤5 / 7F-10 ≤10 L/min)", "hl": false, "p": "khalid"}, {"q": "زوجي يشخر والطبيب وصف جهازًا للنوم", "need": "PAP device per prescription (YH-550 / YH-825)", "hl": false, "p": "hafsa"}], "tip": [], "persona": "umm_yousef", "id": "CD-09", "order": 9}, {"activity": "detective", "kind": "tip", "round": "Respiratory", "title": "Case 2 · Tip", "customer": "", "reply": "", "stem": "Key tip", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": ["لمن الجهاز وما الوصفة؟", "أين سيُستخدم؟", "جهاز + قناع لكل مستخدم"], "persona": "umm_yousef", "id": "CD-10", "order": 10}, {"activity": "detective", "kind": "question", "round": "Hypertension", "title": "Case 3 · Ask", "customer": "أريد جهاز ضغط", "reply": "", "stem": "دورك – ماذا تسأل أولًا؟", "screen": {}, "opts": {"A": {"t": "تريده رقميًا طبعًا؟", "img": ""}, "B": {"t": "هل تفضل جهاز ذراع أم معصم؟", "img": ""}, "C": {"t": "من سيستخدم الجهاز؟ شخص واحد أم أكثر؟", "img": ""}, "D": {"t": "في حدود كم تريده؟", "img": ""}}, "correct": "C", "diff": 1, "explanation": "Who will use it decides memory/users, cuff size and special groups (e.g., pregnancy).", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "majed", "id": "CD-11", "order": 11}, {"activity": "detective", "kind": "question", "round": "Hypertension", "title": "Case 3 · Follow-up", "customer": "أريد جهاز ضغط", "reply": "أنا وزوجتي ووالدتي، وذراع والدتي ممتلئة قليلًا", "stem": "سؤال المتابعة – ماذا تسأل الآن؟", "screen": {}, "opts": {"A": {"t": "هل يمكن أن نقيس محيط ذراع والدتك لنختار مقاس الكُفّة الصحيح؟", "img": ""}, "B": {"t": "هل تفضلون جهازًا ناطقًا؟", "img": ""}, "C": {"t": "هل تريد الأغلى لأنه أدق؟", "img": ""}, "D": {"t": "ما أدوية الضغط التي تتناولونها؟", "img": ""}}, "correct": "A", "diff": 2, "explanation": "Several users + a large arm → check the cuff range (e.g., 22–42 cm) before choosing.", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "majed", "id": "CD-12", "order": 12}, {"activity": "detective", "kind": "question", "round": "Hypertension", "title": "Case 3 · Recommend", "customer": "أريد جهاز ضغط", "reply": "ثلاثة منا سيقيسون", "stem": "محيط ذراع الوالدة 38 سم. بماذا تنصح؟", "screen": {}, "opts": {"A": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Rossmax S150", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/i/m/image23.jpg"}}, "correct": "B", "diff": 2, "explanation": "Three users → 4 users × 30 memories with separate profiles; 38 cm is within the 22–42 cm range.", "fab": {"f": "4 users × 30 memories; morning/evening averages; Scan & Save", "a": "Each user's readings stay separate", "b": "The whole family follows up without mixing readings"}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "majed", "id": "CD-13", "order": 13}, {"activity": "detective", "kind": "reflect", "round": "Hypertension", "title": "Case 3 · Unmask", "customer": "أريد جهاز ضغط", "reply": "", "stem": "Same sentence – different customers. What does each one really need?", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [{"q": "أنا وزوجي وأمي نقيس", "need": "Multi-user memory + cuff check – Beurer BM 27", "hl": true, "p": "hafsa"}, {"q": "أنا حامل والطبيب طلب أن أتابع الضغط", "need": "Validated for pregnancy – Microlife B2 Basic", "hl": false, "p": "noura"}, {"q": "لا أستطيع لف الكُفّة بسبب كتفي", "need": "Wrist monitor + positioning training – Rossmax S150", "hl": false, "p": "abu_nasser"}, {"q": "أسجل القراءات كل يوم وأريد مراجعة شهور", "need": "Large memory & average of last 3 – Granzia Astro Pro", "hl": false, "p": "umm_fahad"}], "tip": [], "persona": "majed", "id": "CD-14", "order": 14}, {"activity": "detective", "kind": "tip", "round": "Hypertension", "title": "Case 3 · Tip", "customer": "", "reply": "", "stem": "Key tip", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": ["من سيستخدمه؟", "قِس محيط الذراع", "هدف المتابعة ← رشّح"], "persona": "majed", "id": "CD-15", "order": 15}, {"activity": "duel", "kind": "question", "round": "Diabetes", "title": "No charging, please", "customer": "ابني عمره 8 سنوات ويكره الوخز، أريد جهازًا قطعة واحدة دون شحن، وأتابعه من جوالي.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "HiPPO H1", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/215412.jpg"}, "B": {"t": "TouchCare Nano CGM", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213787.webp"}, "C": {"t": "Accu-Chek Instant", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/a/c/accu-chek_instant_glucometer.png"}}, "correct": "A", "diff": 2, "explanation": "", "fab": {"f": "Sensor + transmitter in one 14-day unit; data sharing; from age 3 (adult supervision 3–12)", "a": "Nothing to recharge or reattach", "b": "Fewer finger pricks and parents follow remotely"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "abu_saad", "id": "BM-01", "order": 1}, {"activity": "duel", "kind": "question", "round": "Diabetes", "title": "Already on a Medtrum pump", "customer": "أستخدم مضخة TouchCare Nano، وأريد CGM يعمل معها.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "HiPPO H1", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/215412.jpg"}, "B": {"t": "TouchCare Nano CGM", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213787.webp"}}, "correct": "B", "diff": 2, "explanation": "", "fab": {"f": "Integrates with the compatible Medtrum pump; reading every 2 min; Predictive Alerts", "a": "One system for sensor and pump", "b": "Fewer manual steps in his treatment plan"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "faisal", "id": "BM-02", "order": 2}, {"activity": "duel", "kind": "question", "round": "Diabetes", "title": "Which ones fit? ✔✔", "customer": "أستخدم الحقن، وأريد متابعة السكر دون وخز كثير، وأرى القراءات على جوالي.", "reply": "", "stem": "اختر كل الأجهزة المناسبة لهذا العميل.", "screen": {}, "opts": {"A": {"t": "HiPPO H1", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/215412.jpg"}, "B": {"t": "TouchCare Nano CGM", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213787.webp"}, "C": {"t": "Accu-Chek Instant", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/a/c/accu-chek_instant_glucometer.png"}, "D": {"t": "EASYMAX Voice", "img": "easymax-voice.webp"}}, "correct": "AB", "diff": 2, "explanation": "✔ A HiPPO H1 – suitable: CGM, all-in-one 14-day unit, readings on the phone.\n✔ B TouchCare Nano CGM – suitable: CGM with phone app (rechargeable transmitter; also pairs with the Medtrum pump later).\n✘ C Accu-Chek Instant – not suitable here: a fingerstick meter, still a prick for every reading (keep it as backup).\n✘ D EASYMAX Voice – not suitable here: the need is fewer pricks, not voice guidance.\nNext: ask about charging, budget and phone to choose between A and B.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "yazeed", "id": "BM-03", "order": 3}, {"activity": "duel", "kind": "question", "round": "Diabetes", "title": "Pick my pump today", "customer": "اختر لي مضخة وسأبدأ عليها اليوم.", "reply": "", "stem": "ما التصرف الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "MiniMed 780G", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-sl-004.webp"}, "B": {"t": "TouchCare Nano Pump", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213789.webp"}, "C": {"t": "Refer to the treating team", "img": "refer.webp"}}, "correct": "C", "diff": 3, "explanation": "", "fab": {}, "refer": "Pump choice, settings and training are decided with the treating team; the pharmacist explains the differences and supports.", "badge": "safety", "cards": [], "tip": [], "persona": "yazeed", "id": "BM-04", "order": 4}, {"activity": "duel", "kind": "question", "round": "Respiratory", "title": "7 litres per minute", "customer": "وصف الطبيب لوالدي أكسجين 7 لترات في الدقيقة.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Yuwell 8F-5A", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-102.webp"}, "B": {"t": "Yuwell 7F-10", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-103.webp"}}, "correct": "B", "diff": 2, "explanation": "", "fab": {"f": "Up to 10 L/min; continuous operation", "a": "Meets the prescribed 7 L/min (8F-5A max is 5)", "b": "The patient receives the prescribed oxygen"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "khalid", "id": "BM-05", "order": 5}, {"activity": "duel", "kind": "question", "round": "Respiratory", "title": "The best sleep device", "customer": "معي وصفة CPAP، أعطني أفضل جهاز عندكم.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Yuwell YH-550", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-104.webp"}, "B": {"t": "Yuwell YH-825", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-105.webp"}}, "correct": "A", "diff": 2, "explanation": "", "fab": {"f": "CPAP / APAP 4–20 cmH₂O; heated humidifier; Ramp; Smart Start/Stop", "a": "Matches the prescribed mode with comfort features", "b": "Comfortable nights on the right therapy – more modes is not a reason"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "salman", "id": "BM-06", "order": 6}, {"activity": "duel", "kind": "question", "round": "Respiratory", "title": "Which ones fit? ✔✔", "customer": "وصفة والدي 3 لترات في الدقيقة، ليلًا ونهارًا.", "reply": "", "stem": "اختر كل الأجهزة المناسبة لهذا العميل.", "screen": {}, "opts": {"A": {"t": "Microlife NEB 150 MINI", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/r/e/resq_microlife_nebulizer_150_mini.webp"}, "B": {"t": "Yuwell 8F-5A", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-102.webp"}, "C": {"t": "Yuwell YH-550", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-104.webp"}, "D": {"t": "Yuwell 7F-10", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-103.webp"}}, "correct": "BD", "diff": 2, "explanation": "✘ A NEB 150 MINI – not suitable: a nebuliser delivers medicine, not oxygen.\n✔ B Yuwell 8F-5A – suitable: up to 5 L/min covers 3 L/min.\n✘ C YH-550 – not suitable: a CPAP / APAP for sleep apnoea, not an oxygen source.\n✔ D Yuwell 7F-10 – suitable: up to 10 L/min also covers it, with room if the prescription increases.\nNext: discuss space, budget and whether the flow may change – then the safety counseling.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "khalid", "id": "BM-07", "order": 7}, {"activity": "duel", "kind": "question", "round": "Respiratory", "title": "Oxygen without a prescription", "customer": "أبي يلهث، أريد جهاز أكسجين الآن.", "reply": "", "stem": "ما التصرف الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Yuwell 8F-5A", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-102.webp"}, "B": {"t": "Yuwell 7F-10", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-103.webp"}, "C": {"t": "Refer for assessment", "img": "refer.webp"}}, "correct": "C", "diff": 3, "explanation": "", "fab": {}, "refer": "Oxygen is a prescribed therapy: flow and hours are set by the physician; worsening breathlessness needs urgent care.", "badge": "safety", "cards": [], "tip": [], "persona": "khalid", "id": "BM-08", "order": 8}, {"activity": "duel", "kind": "question", "round": "Hypertension", "title": "Pregnancy follow-up", "customer": "أنا حامل في الشهر الخامس، وطلب الطبيب أن أتابع ضغطي في البيت.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "B": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}, "C": {"t": "Granzia Astro Pro", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/g/r/granzia_astro_blood_pressure_monitor_3_.png"}}, "correct": "B", "diff": 2, "explanation": "", "fab": {"f": "Validated for special groups including pregnancy / preeclampsia; IHB; Gentle+", "a": "Reliable readings in pregnancy", "b": "Accurate data for her doctor and peace of mind"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "noura", "id": "BM-09", "order": 9}, {"activity": "duel", "kind": "question", "round": "Hypertension", "title": "The cuff is hard for me", "customer": "كتفي يؤلمني ولا أستطيع لف كُفّة الذراع.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Rossmax S150", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/i/m/image23.jpg"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}}, "correct": "A", "diff": 2, "explanation": "", "fab": {"f": "Wrist cuff; Smart Sense; Movement Detection", "a": "Easy to apply; warns when movement affects the reading", "b": "Measures at home despite his shoulder – with wrist-at-heart-level training"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "abu_nasser", "id": "BM-10", "order": 10}, {"activity": "duel", "kind": "question", "round": "Hypertension", "title": "Which ones fit? ✔✔", "customer": "سأقيس ضغطي بنفسي مرتين في اليوم، وأريد مراجعة المتوسط مع الطبيب.", "reply": "", "stem": "اختر كل الأجهزة المناسبة لهذا العميل.", "screen": {}, "opts": {"A": {"t": "Rossmax S150", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/i/m/image23.jpg"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Granzia Astro Pro", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/g/r/granzia_astro_blood_pressure_monitor_3_.png"}}, "correct": "BC", "diff": 2, "explanation": "✘ A Rossmax S150 – not the first choice: a wrist monitor is for customers who can't use an arm cuff.\n✔ B Beurer BM 27 – suitable: upper-arm, 30 cm fits the 22–42 cm cuff, morning / evening averages.\n✔ C Granzia Astro Pro – suitable: upper-arm, large memory and average of the last 3 readings.\nNext: show her the posture and agree on a follow-up visit to review the averages.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "umm_fahad", "id": "BM-11", "order": 11}, {"activity": "duel", "kind": "question", "round": "Hypertension", "title": "Headache and blurred vision", "customer": "قست ضغطي فكان 190 على 120، ورأسي يؤلمني بشدة ونظري مشوش. أريد جهازًا أدق!", "reply": "", "stem": "ما التصرف الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Refer urgently", "img": "refer.webp"}}, "correct": "C", "diff": 3, "explanation": "", "fab": {}, "refer": "Above 180/120 WITH symptoms (headache, vision changes, chest pain…) → call an ambulance now; don't diagnose or change medicines. The device question comes later.", "badge": "safety", "cards": [], "tip": [], "persona": "majed", "id": "BM-12", "order": 12}], "flip": [{"n": 1, "module": "Diabetes", "type": "💬 Objection", "text": "\"الشرائط غالية، سآخذ أيّ جهاز أرخص\"", "answer": "Acknowledge the cost; the real cost is device + strips over months; recommend a meter he can use correctly with available compatible strips; mention loyalty program benefits as per pharmacy policy.", "hint": "Empathy · Ongoing-cost fact · Next step: loyalty enrollment", "persona": "abdullah", "line": "الشرائط غالية، سآخذ أيّ جهاز أرخص."}, {"n": 2, "module": "Diabetes", "type": "📞 Follow-up call", "text": "Day 7 call – EASYMAX Voice customer (72 y). What will you ask?", "answer": "Testing alone? Any difficulty with the strip or blood drop? Recording readings with time / meal? Readings vs the doctor's target? Strips and lancets enough until the next refill?", "hint": "3+ relevant questions · Refill reminder · When to refer", "persona": "abu_khalid", "line": "السلام عليكم، نعم أنا أبو خالد، أستخدم الجهاز الناطق منذ أسبوع."}, {"n": 3, "module": "Diabetes", "type": "🔄 Refill & care", "text": "CGM customer – the sensor is changed every 14 days. How do you make sure he comes back to you?", "answer": "Agree on the next sensor date; reminder call / loyalty program; ask about adhesion and skin; check he still has a glucometer and strips as backup; offer overpatches.", "hint": "Refill date agreed · Backup checked · Loyalty", "persona": "faisal", "line": "غيّرت الحساس قبل أسبوعين، وسأحتاج حساسًا جديدًا قريبًا."}, {"n": 4, "module": "Diabetes", "type": "🤝 Win back trust", "text": "\"سقط الحساس بعد 5 أيام وخسرت ثمنه!\" – عميل غاضب", "answer": "Empathise first; never reinsert a moved sensor; review site preparation (clean, dry, no creams) and overpatch; contact the manufacturer's support / replacement policy; call him after the next sensor.", "hint": "Empathy · Fix · Follow-up promise", "persona": "reem", "line": "سقط الحساس بعد 5 أيام وخسرت ثمنه!"}, {"n": 5, "module": "Respiratory", "type": "💬 Objection", "text": "\"لا أحتاج هذه الفلاتر والأقنعة الآن\" (CPAP)", "answer": "No need to buy all now; follow the device's Filter Reminder and the manual for checking and replacing the filter; a worn mask / cushion causes leaks (the device gives a leak reminder); offer a refill reminder through the follow-up call / loyalty program.", "hint": "Filter reminder · No pressure · Refill reminder", "persona": "salman", "line": "لا أحتاج هذه الفلاتر والأقنعة الآن."}, {"n": 6, "module": "Respiratory", "type": "📞 Follow-up call", "text": "Week 1 call – new CPAP user. What will you ask?", "answer": "Hours used per night? 'Large Leakage' messages? Dry mouth / nose (humidity level)? Mask comfort? Still sleepy or unable to tolerate → back to the treating physician.", "hint": "3+ relevant questions · Comfort fixes · When to refer", "persona": "salman", "line": "ألو، نعم بدأت استخدام الجهاز هذا الأسبوع."}, {"n": 7, "module": "Respiratory", "type": "🔄 Refill & care", "text": "A mother bought a nebuliser for her son 3 months ago. What do you check when she visits?", "answer": "Kit and mask condition (replace when worn, as the manufacturer advises); a personal mask for each user; cleaning and drying after every session; prescription still valid; how the child is breathing.", "hint": "Kit check · Hygiene · Red flags", "persona": "umm_yousef", "line": "اشتريت جهاز الجلسات لابني قبل ثلاثة أشهر."}, {"n": 8, "module": "Respiratory", "type": "📞 Follow-up call", "text": "Month 1 call – father on the 7F-10 oxygen concentrator. What will you ask?", "answer": "Hours and flow as prescribed (never changed alone)? No smoking near him, away from flames and heat, well-ventilated room, tubing not kinked? Filter cleaned? Backup plan for power cuts? Pulse oximeter at home to follow SpO₂? Breathlessness worse → doctor / urgent care.", "hint": "Prescription respected · Safety · Pulse oximeter · When to refer", "persona": "khalid", "line": "ألو، نعم والدي على جهاز الأكسجين منذ شهر."}, {"n": 9, "module": "Hypertension", "type": "💬 Objection", "text": "\"سأشتريه من الإنترنت بسعر أرخص\"", "answer": "Respect the choice; explain the in-pharmacy value: cuff fitting, validated device, teaching the correct technique, after-sale follow-up and warranty support.", "hint": "Value beyond price · No pressure · Offer cuff check", "persona": "lama", "line": "سأشتريه من الإنترنت بسعر أرخص."}, {"n": 10, "module": "Hypertension", "type": "📞 Follow-up call", "text": "Day 14 call – couple using Beurer BM 27. What will you ask?", "answer": "Each one using his own profile? Measuring at the same times? Morning / evening averages? Any very high readings or warning symptoms? Invite them for a free average review.", "hint": "3+ relevant questions · Warning signs · Invitation back", "persona": "hafsa", "line": "أهلًا، نعم نستخدم الجهاز أنا وزوجي منذ أسبوعين."}, {"n": 11, "module": "Hypertension", "type": "🔄 Refill & care", "text": "He bought a BP monitor 6 months ago and comes monthly for his medicines. How do you keep the device in the relationship?", "answer": "Ask for his log / averages at every visit; offer a side-by-side device check; remind about batteries and cuff wear; link readings to taking his medicines regularly; loyalty program.", "hint": "Log review · Device check · Adherence link", "persona": "abu_nasser", "line": "جئت لأستلم أدويتي الشهرية."}, {"n": 12, "module": "Hypertension", "type": "🤝 Win back trust", "text": "\"الجهاز يقرأ أعلى من جهاز عيادة الطبيب – جهازكم غير دقيق\"", "answer": "Don't argue; review technique (rest, no caffeine/smoking 30 min, posture, arm at heart level, no talking, cuff size); offer a side-by-side check; bring the device to the doctor; never change medicines based on this.", "hint": "Calm tone · Technique first · Comparison check", "persona": "majed", "line": "الجهاز يقرأ أعلى من جهاز عيادة الطبيب، جهازكم غير دقيق!"}], "personas": {"abu_saad": {"ar": "أبو سعد", "en": "Abu Saad", "age": 40, "gender": "m", "look": {"skin": "#C68E62", "head": "ghutra_red", "beard": "short", "glasses": false, "shirt": "#FFFFFF"}}, "faisal": {"ar": "فيصل", "en": "Faisal", "age": 25, "gender": "m", "look": {"skin": "#B9825A", "head": "none", "beard": "short", "glasses": false, "shirt": "#188CCD"}}, "yazeed": {"ar": "يزيد", "en": "Yazeed", "age": 22, "gender": "m", "look": {"skin": "#C99267", "head": "none", "beard": "none", "glasses": true, "shirt": "#F8991D"}}, "abu_khalid": {"ar": "أبو خالد", "en": "Abu Khalid", "age": 72, "gender": "m", "look": {"skin": "#B88160", "head": "ghutra_white", "beard": "white", "glasses": true, "shirt": "#FFFFFF"}}, "khalid": {"ar": "خالد", "en": "Khalid", "age": 38, "gender": "m", "look": {"skin": "#B47A52", "head": "ghutra_red", "beard": "full", "glasses": false, "shirt": "#FFFFFF"}}, "abu_nasser": {"ar": "أبو ناصر", "en": "Abu Nasser", "age": 68, "gender": "m", "look": {"skin": "#A87250", "head": "ghutra_white", "beard": "white", "glasses": false, "shirt": "#E9E4D8"}}, "majed": {"ar": "ماجد", "en": "Majed", "age": 50, "gender": "m", "look": {"skin": "#B37B55", "head": "ghutra_red", "beard": "short", "glasses": true, "shirt": "#FFFFFF"}}, "salman": {"ar": "سلمان", "en": "Salman", "age": 48, "gender": "m", "look": {"skin": "#A9734D", "head": "none", "beard": "full", "glasses": false, "shirt": "#223974"}}, "abdullah": {"ar": "عبدالله", "en": "Abdullah", "age": 55, "gender": "m", "look": {"skin": "#BC8459", "head": "ghutra_white", "beard": "short", "glasses": false, "shirt": "#FFFFFF"}}, "noura": {"ar": "نورة", "en": "Noura", "age": 30, "gender": "f", "look": {"skin": "#D29C74", "head": "hijab", "hijab": "#7A4E8C", "glasses": false, "shirt": "#7A4E8C"}}, "umm_fahad": {"ar": "أم فهد", "en": "Umm Fahad", "age": 60, "gender": "f", "look": {"skin": "#C18A63", "head": "hijab", "hijab": "#1E1E2A", "glasses": true, "shirt": "#1E1E2A"}}, "hafsa": {"ar": "حفصة", "en": "Hafsa", "age": 45, "gender": "f", "look": {"skin": "#C58F66", "head": "hijab", "hijab": "#00A99B", "glasses": false, "shirt": "#00A99B"}}, "reem": {"ar": "ريم", "en": "Reem", "age": 33, "gender": "f", "look": {"skin": "#CF9A70", "head": "hijab", "hijab": "#E8532F", "glasses": false, "shirt": "#E8532F"}}, "umm_yousef": {"ar": "أم يوسف", "en": "Umm Yousef", "age": 35, "gender": "f", "look": {"skin": "#C7916A", "head": "hijab", "hijab": "#188CCD", "glasses": false, "shirt": "#188CCD"}}, "lama": {"ar": "لمى", "en": "Lama", "age": 27, "gender": "f", "look": {"skin": "#D6A27A", "head": "hijab", "hijab": "#F8991D", "glasses": false, "shirt": "#F8991D"}}}};
+const PAGE = {"mode": "activity", "act": "duel", "title": "Best Match", "sub": "Stage 3 · RECOMMEND – one customer, the best device (or refer)", "color": "#F8991D", "eyebrow": "Medical Devices · Branch Day"};
+</script>
+<script>
+{
+/* ============================ utilities ============================ */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isAr = s => /[؀-ۿ]/.test(s || '');
+const dir = s => isAr(s) ? 'rtl' : 'ltr';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const params = new URLSearchParams(location.search);
+if (window.MD_CONFIG) Object.assign(CONFIG, window.MD_CONFIG);
+const DEMO = (!CONFIG.API_URL && !Object.keys(CONFIG.BACKENDS || {}).length) || params.get('demo') === '1';
+// Which Apps Script answers this call: the session code prefix (T3-004 → T3) or the trainer code picks a backend; otherwise API_URL.
+function apiUrl(p) { const B = CONFIG.BACKENDS || {}; let k = ''; if (p && p.runId) k = String(p.runId).split('-')[0]; else if (p && p.username) k = String(p.username); else if (typeof T !== 'undefined' && T.auth && T.auth.code) k = T.auth.code; k = String(k).toUpperCase(); return B[k] || CONFIG.API_URL || Object.values(B)[0]; }
+const store = {
+  get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return MEM[k] || null; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { MEM[k] = v; } },
+  del: k => { try { localStorage.removeItem(k); } catch (e) { delete MEM[k]; } }
+};
+const MEM = {};
+function toast(m, ms = 2600) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); }
+function setApp(h) { $('#app').innerHTML = h; }
+function setTop(h) { $('#topRight').innerHTML = h || ''; }
+function setAcc(c) { document.documentElement.style.setProperty('--acc', c || '#188CCD'); }
+const img = n => !n ? '' : /^(https?:|data:)/i.test(n) ? n : CONFIG.IMG_BASE + n;
+const initials = s => String(s || '?').replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+const joinUrl = id => location.origin + location.pathname + '?run=' + encodeURIComponent(id) + (DEMO && params.get('demo') === '1' ? '&demo=1' : '');
+const boardUrl = id => CONFIG.LINKS.board + '?run=' + encodeURIComponent(id) + (params.get('demo') === '1' ? '&demo=1' : '');
+const pageAct = () => (SEED_ACTS || SEED.activities).find(a => a.key === PAGE.act) || null;
+function chatMsg(id) { return `🎮 ${PAGE.title} – open this link (on your phone or in a new browser tab next to Zoom), enter your name and pick your team:\n${joinUrl(id)}\nSession code: ${id}`; }
+function shareBlock(id) { const u = joinUrl(id); return `<div class="linkbox"><code dir="ltr">${esc(u)}</code></div><div class="shareacts"><button class="btn orange" data-cp="msg">📋 Copy message for Zoom chat</button><button class="btn ghost" data-cp="url">Copy link only</button></div><details class="qrbox"><summary>Show QR code (for a second device)</summary><div class="qr">${qrImg(u)}</div></details>`; }
+function wireShare(root, id) { $$('[data-cp]', root).forEach(b => b.onclick = () => copy(b.dataset.cp === 'msg' ? chatMsg(id) : joinUrl(id))); }
+function qrImg(t) { try { if (!window.qrcode) return ''; const q = qrcode(0, 'M'); q.addData(t); q.make(); return '<img alt="QR code to join" src="' + q.createDataURL(8, 0) + '">'; } catch (e) { return ''; } }
+function modal(h) { const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.innerHTML = '<div class="modal card pad">' + h + '</div>'; bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-close]')) bg.remove(); }); document.body.appendChild(bg); return bg; }
+async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Link copied'); } catch (e) { toast(t, 6000); } }
+
+/* ============================ backend ============================ */
+class ApiError extends Error {}
+const DEMO_KEY = 'mdgd_demo_v1';
+function demoDB() {
+  let D = store.get(DEMO_KEY);
+  if (!D) D = { runs: [], states: {}, players: {}, answers: {}, reveals: {}, awards: {}, tokens: {} };
+  const save = () => store.set(DEMO_KEY, D);
+  const load = () => { const x = store.get(DEMO_KEY); if (x) D = x; };
+  const items = SEED.items;
+  return {
+    reload: load,
+    lock: fn => { load(); const r = fn(); save(); return r; },
+    config: () => ({ title: 'Medical Devices Game Day', org: 'Demo' }),
+    teams: () => SEED.teams, presets: () => SEED.presets, activities: () => SEED.activities, items: () => items,
+    auth: (u, p) => { u = String(u || '').toLowerCase(); if (u === 'trainer') return { name: 'Demo Trainer', code: 'MD' }; if (u === 'admin') return { name: 'Admin', code: 'ADMIN' }; if (/^t[1-9]$/.test(u)) return { name: 'Trainer ' + u.slice(1), code: u.toUpperCase() }; return null; },
+    setToken: (t, n) => { D.tokens[t] = n; save(); }, getToken: t => D.tokens[t] || null,
+    listRuns: () => D.runs, addRun: r => { D.runs.push(r); save(); },
+    getState: id => D.states[id] ? JSON.parse(JSON.stringify(D.states[id])) : null, setState: (id, s) => { D.states[id] = s; save(); },
+    getPlayers: id => JSON.parse(JSON.stringify(D.players[id] || [])), setPlayers: (id, a) => { D.players[id] = a; save(); },
+    addPlayer: (id, p) => { (D.players[id] = D.players[id] || []).push(p); save(); },
+    markAnswer: (id, it, pid) => !(D.answers[id + '|' + it] || []).some(a => a.pid === pid),
+    addAnswer: a => { const k = a.runId + '|' + a.itemId; (D.answers[k] = D.answers[k] || []).push(a); save(); },
+    getAnswers: (id, it) => (D.answers[id + '|' + it] || []).slice(),
+    saveReveal: (id, it, rv) => { D.reveals[id + '|' + it] = rv; save(); }, getReveal: (id, it) => D.reveals[id + '|' + it] || null,
+    getAwards: id => (D.awards[id] || []).slice(), addAward: a => { (D.awards[a.runId] = D.awards[a.runId] || []).push(a); save(); },
+    raw: () => D, save
+  };
+}
+let DDB = null, ENG = null;
+if (DEMO) { DDB = demoDB(); ENG = makeEngine(DDB); }
+const BOT_NAMES = ['Sara A.', 'Omar K.', 'Mona H.', 'Youssef R.', 'Nour S.', 'Ahmed T.', 'Laila M.', 'Karim F.', 'Hana Z.', 'Tarek B.', 'Rana E.', 'Ali N.'];
+function demoBots(p) {
+  // In the demo, simulated players answer before the trainer reveals.
+  const s = DDB.getState(p.runId); if (!s || s.phase !== 'open') return;
+  const it = SEED.items.find(x => x.id === s.itemId); if (!it) return;
+  const bots = DDB.getPlayers(p.runId).filter(x => x.bot);
+  bots.forEach((b, i) => {
+    if (!DDB.markAnswer(p.runId, it.id, b.pid)) return;
+    const keys = Object.keys(it.opts), good = Math.random() < (b.skill || .65);
+    let ch = good ? it.correct : keys[Math.floor(Math.random() * keys.length)];
+    if (!good && String(it.correct).length > 1) ch = keys.filter(() => Math.random() < .5).join('') || keys[0];
+    DDB.addAnswer({ runId: p.runId, itemId: it.id, pid: b.pid, choice: ch, ts: (s.openedAt || Date.now()) + 1500 + Math.random() * 9000 });
+  });
+}
+function demoAddBots(runId) {
+  const st0 = DDB.getState(runId) || {}, teams = SEED.teams.slice(0, st0.nTeams || SEED.teams.length);
+  BOT_NAMES.forEach((n, i) => DDB.addPlayer(runId, { pid: 'BOT' + i, bot: 1, skill: .45 + Math.random() * .4, name: n, team: teams[i % teams.length].name, emp: '', joined: Date.now() + i, points: 0, streak: 0, correct: 0, answered: 0, asker: 0, screen: 0, safety: 0 }));
+  const s = DDB.getState(runId); s.lbv++; s.v++; DDB.setState(runId, s);
+}
+async function api(action, data = {}, post = false, tries = 3) {
+  const p = Object.assign({ action }, data);
+  if (DEMO) {
+    await sleep(60 + Math.random() * 90);
+    DDB.reload();
+    if (action === 'advance' && (p.op === 'reveal' || p.op === 'goto' || p.op === 'end' || p.op === 'activity' || p.op === 'lobby')) demoBots(p);
+    try { const r = ENG.handle(p); return Object.assign({ ok: true }, r); } catch (e) { throw new ApiError(e.message); }
+  }
+  for (let i = 0; i < tries; i++) {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const U = apiUrl(p);
+      const res = post ? await fetch(U, { method: 'POST', body: JSON.stringify(p), signal: ctl.signal })
+        : await fetch(U + '?' + new URLSearchParams(Object.assign(p, { _: Date.now() })), { signal: ctl.signal });
+      const j = await res.json();
+      if (!j.ok) { if (j.error === 'BUSY' && i < tries - 1) { await sleep(500 + Math.random() * 1500); continue; } throw new ApiError(j.error); }
+      return j;
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      if (i === tries - 1) throw e;
+      await sleep(800 * (i + 1) + Math.random() * 600);
+    } finally { clearTimeout(to); }
+  }
+}
+const Poller = {
+  id: 0, t: null, fails: 0,
+  start(fn, ms) { this.stop(); const id = ++this.id; this.fails = 0; const loop = async () => { if (id !== this.id) return; try { await fn(); this.fails = 0; } catch (e) { this.fails++; handleErr(e, true); } if (id !== this.id) return; let w = document.hidden ? CONFIG.POLL.hidden : ms; w = Math.min(20000, w * Math.pow(1.5, this.fails)) * (.85 + Math.random() * .3); this.t = setTimeout(loop, w); }; this.now = () => { clearTimeout(this.t); loop(); }; loop(); },
+  stop() { this.id++; clearTimeout(this.t); }, now() {}
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) Poller.now(); });
+function handleErr(e, quiet) {
+  const m = (e && e.message) || String(e);
+  if (m === 'AUTH') { store.del('md_trainer'); toast('Please log in again'); return goLanding('trainer'); }
+  if (!quiet) toast(m === 'BUSY' ? 'Server busy – try again' : /abort|fetch|network/i.test(m) ? 'Connection problem – retrying' : m);
+}
+
+/* ============================ device screens (SVG) ============================ */
+function screenSVG(sc) {
+  if (!sc || !sc.type) return '';
+  const T = (x, y, t, s, w, c, a) => `<text x="${x}" y="${y}" font-size="${s}" font-weight="${w || 700}" fill="${c || '#0f2a20'}" text-anchor="${a || 'middle'}" font-family="Poppins, sans-serif">${esc(t)}</text>`;
+  const lcd = (inner, label) => `<svg viewBox="0 0 340 200" role="img" aria-label="Device screen"><rect x="4" y="4" width="332" height="192" rx="26" fill="#2b3346"/><rect x="22" y="22" width="296" height="${label ? 140 : 156}" rx="14" fill="#cfe3d3"/>${inner}${label ? T(170, 186, label, 13, 600, '#c9d2e6') : ''}</svg>`;
+  if (sc.type === 'meter') {
+    const col = { blue: '#1d6fe0', red: '#e23b3b', green: '#1aa260' }[sc.ind];
+    const ind = col ? `<rect x="272" y="40" width="30" height="96" rx="8" fill="#e9f2ea" stroke="#9fb6a5"/><rect x="276" y="${sc.ind === 'blue' ? 44 : sc.ind === 'green' ? 76 : 108}" width="22" height="24" rx="5" fill="${col}"/>` : '';
+    return lcd(T(150, 118, sc.value, 64, 800) + T(150, 146, 'mg/dL', 15, 600, '#2e4a3a') + ind, sc.label);
+  }
+  if (sc.type === 'cgm') {
+    const rot = { up: -90, upright: -45, flat: 0, downright: 45, down: 90 }[sc.arrow] || 0;
+    return lcd(T(135, 120, sc.value, 64, 800) + T(135, 146, 'mg/dL', 15, 600, '#2e4a3a') + `<g transform="translate(262 92) rotate(${rot})"><path d="M-26 0H18M6 -14L22 0L6 14" stroke="#0f2a20" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`, 'CGM');
+  }
+  if (sc.type === 'bp') {
+    const heart = sc.ihb ? `<path d="M286 70c-6-12-24-8-22 6 2 10 22 22 22 22s20-12 22-22c2-14-16-18-22-6z" fill="#0f2a20"/><path d="M270 82h8l4-8 5 14 4-6h8" stroke="#cfe3d3" stroke-width="2.5" fill="none"/>` : '';
+    return lcd(T(40, 52, 'SYS', 12, 600, '#2e4a3a', 'start') + T(220, 82, sc.sys, 50, 800, null, 'end') + T(40, 112, 'DIA', 12, 600, '#2e4a3a', 'start') + T(220, 136, sc.dia, 42, 800, null, 'end') + T(40, 160, 'PULSE ' + (sc.pulse || ''), 12, 600, '#2e4a3a', 'start') + heart, 'Blood pressure monitor');
+  }
+  if (sc.type === 'o2') {
+    return `<svg viewBox="0 0 340 200" role="img" aria-label="Oxygen concentrator panel"><rect x="4" y="4" width="332" height="192" rx="26" fill="#eef1f6" stroke="#c7cfdd"/>${T(30, 40, 'O₂ CONCENTRATOR', 13, 700, '#223974', 'start')}<rect x="28" y="54" width="130" height="92" rx="12" fill="#1f2a3d"/>${T(93, 104, sc.conc, sc.conc.length > 5 ? 15 : 34, 800, '#7ef0c5')}${T(93, 130, 'O₂ concentration', 10, 600, '#9fb0c8')}<rect x="180" y="54" width="130" height="92" rx="12" fill="#1f2a3d"/>${T(245, 104, sc.flow, 34, 800, '#ffd27a')}${T(245, 130, 'flow  L/min', 10, 600, '#9fb0c8')}${sc.rx ? `<rect x="28" y="156" width="282" height="30" rx="8" fill="#fff" stroke="#f8991d" stroke-dasharray="4 3"/>${T(169, 177, sc.rx, 14, 700, '#b45f00')}` : ''}</svg>`;
+  }
+  if (sc.type === 'cpap') {
+    return `<svg viewBox="0 0 340 200" role="img" aria-label="CPAP screen"><rect x="4" y="4" width="332" height="192" rx="26" fill="#e7ebf2" stroke="#c7cfdd"/><rect x="24" y="24" width="200" height="152" rx="14" fill="#123045"/>${T(124, 70, sc.line1, sc.line1.length > 12 ? 20 : 24, 800, '#ffd27a')}${T(124, 120, (sc.p || '') + ' cmH₂O', 22, 700, '#7ee0ff')}${T(124, 150, 'Pressure', 11, 600, '#9fb0c8')}<circle cx="282" cy="80" r="30" fill="#cdd4e1" stroke="#9aa6bc" stroke-width="3"/><circle cx="282" cy="148" r="16" fill="#00a99b"/></svg>`;
+  }
+  return '';
+}
+
+/* ============================ sound, voice & customer avatars ============================ */
+/* Sound effects are synthesised with Web Audio – no files needed. Each user can mute (🔊 in the header). */
+const SFX = (() => {
+  let ctx = null, muted = (() => { try { return localStorage.getItem('md_mute') === '1' || CONFIG.SOUND === false; } catch (e) { return false; } })();
+  const ac = () => { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } } if (ctx && ctx.state === 'suspended') ctx.resume(); return ctx; };
+  const tone = (f, t0, dur, type = 'sine', vol = .18, f2) => {
+    const c = ac(); if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0;
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .05);
+  };
+  const noise = (t0, dur, vol = .12, from = 800, to = 3000) => {
+    const c = ac(); if (!c) return; const n = c.sampleRate * dur, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + t0;
+    s.buffer = b; f.type = 'bandpass'; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur); f.Q.value = 1.2;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(c.destination); s.start(t);
+  };
+  const LIB = {
+    pop: () => { tone(620, 0, .09, 'triangle', .2, 900); },
+    tick: () => { tone(1500, 0, .04, 'square', .06); },
+    whoosh: () => { noise(0, .35, .14, 300, 2600); },
+    join: () => { tone(660, 0, .1, 'sine', .14); tone(990, .08, .14, 'sine', .14); },
+    correct: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .08, .22, 'triangle', .16)); },
+    wrong: () => { tone(220, 0, .22, 'sawtooth', .09, 150); tone(165, .16, .3, 'sawtooth', .08, 110); },
+    reveal: () => { for (let i = 0; i < 10; i++) noise(i * .05, .05, .07 + i * .006, 150, 400); [784, 988, 1319].forEach((f, i) => tone(f, .55 + i * .03, .5, 'triangle', .13)); },
+    gong: () => { tone(196, 0, 1.4, 'sine', .22, 180); tone(392, 0, 1, 'sine', .08); },
+    flip: () => { noise(0, .18, .12, 1200, 4000); tone(880, .12, .12, 'triangle', .1, 1320); },
+    fanfare: () => { [[523, 0], [659, .12], [784, .24], [1047, .4], [784, .62], [1047, .74]].forEach(([f, t]) => tone(f, t, .28, 'triangle', .15)); },
+    steal: () => { tone(300, 0, .12, 'square', .08, 600); tone(600, .1, .16, 'square', .08, 1200); }
+  };
+  const api = {
+    play(n) { if (muted || !LIB[n]) return; try { LIB[n](); } catch (e) {} },
+    get muted() { return muted; },
+    toggle() { muted = !muted; try { localStorage.setItem('md_mute', muted ? '1' : '0'); } catch (e) {} if (muted) VOICE.stop(); else { ac(); api.play('pop'); } return muted; },
+    unlock() { ac(); }
+  };
+  ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => ac(), { once: true }));
+  return api;
+})();
+
+/* Customer voices: plays media/voice/<id>.mp3 when the file exists, otherwise the browser's Arabic voice reads the line. */
+const VOICE = (() => {
+  let cur = null, btn = null;
+  const stop = () => { try { if (cur) { cur.pause(); cur = null; } speechSynthesis && speechSynthesis.cancel(); } catch (e) {} if (btn) btn.classList.remove('on'); btn = null; };
+  const tts = (text, persona) => {
+    try {
+      if (!window.speechSynthesis) return false;
+      const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices().filter(v => /^ar/i.test(v.lang));
+      const p = (SEED.personas || {})[persona] || {}, female = p.gender === 'f';
+      const pick = vs.find(v => /sa/i.test(v.lang) && (female ? /female|zeina|hoda|salma|laila|mariam/i.test(v.name) : /male|maged|naayf|hamed|tarik/i.test(v.name))) || vs.find(v => /sa/i.test(v.lang)) || vs[0];
+      if (pick) u.voice = pick; u.lang = pick ? pick.lang : 'ar-SA';
+      u.rate = (p.age || 40) > 60 ? .85 : .95; u.pitch = female ? 1.15 : (p.age || 40) > 60 ? .8 : .92;
+      u.onend = () => stop(); speechSynthesis.speak(u); return true;
+    } catch (e) { return false; }
+  };
+  return {
+    stop,
+    play(id, text, persona, el) {
+      stop(); if (SFX.muted || !text) return;
+      btn = el || null; if (btn) btn.classList.add('on');
+      // tries <id>.mp3, then <id>.wav, then the browser's Arabic voice
+      const exts = ['mp3', 'wav'];
+      const tryExt = i => {
+        if (i >= exts.length) { cur = null; if (!tts(text, persona)) stop(); return; }
+        const a = new Audio(CONFIG.MEDIA + 'voice/' + id + '.' + exts[i]); cur = a;
+        a.onended = () => stop();
+        a.onerror = () => { if (cur === a) tryExt(i + 1); };
+        a.play().catch(() => { if (cur === a && a.error == null) stop(); });
+      };
+      tryExt(0);
+    }
+  };
+})();
+try { speechSynthesis && speechSynthesis.getVoices(); } catch (e) {}
+
+/* Illustrated customer avatar (soft 3D style). A generated portrait at media/customers/<key>.png replaces it automatically. */
+function shade(hex, amt) { const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c + amt * 255))); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(c => f(c).toString(16).padStart(2, '0')).join(''); }
+function avatarSVG(key) {
+  const P = (SEED.personas || {})[key]; if (!P) return '';
+  const L = P.look || {}, sk = L.skin || '#C68E62', id = 'av' + key + Math.random().toString(36).slice(2, 6), f = P.gender === 'f';
+  const hijab = L.hijab || '#223974', shirt = L.shirt || '#ffffff', beardC = L.beard === 'white' ? '#ECE9E3' : '#2a1f1a', brow = L.beard === 'white' ? '#d9d4cc' : '#2a1f1a';
+  const bodyFill = f ? shade(hijab, -.08) : shirt;
+  let s = `<svg viewBox="22 26 156 156" class="avsvg" aria-hidden="true"><defs>
+    <radialGradient id="${id}s" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="${shade(sk, .14)}"/><stop offset=".6" stop-color="${sk}"/><stop offset="1" stop-color="${shade(sk, -.16)}"/></radialGradient>
+    <radialGradient id="${id}b" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="${shade(f ? hijab : '#188CCD', .55)}"/><stop offset="1" stop-color="${shade(f ? hijab : '#223974', .25)}"/></radialGradient>
+    <linearGradient id="${id}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(bodyFill, .08)}"/><stop offset="1" stop-color="${shade(bodyFill, -.14)}"/></linearGradient>
+    <linearGradient id="${id}h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${shade(hijab, .12)}"/><stop offset="1" stop-color="${shade(hijab, -.12)}"/></linearGradient>
+    <pattern id="${id}r" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fff"/><rect width="4" height="4" fill="#d23a35"/></pattern>
+    <clipPath id="${id}k"><circle cx="100" cy="100" r="100"/></clipPath></defs><g clip-path="url(#${id}k)">
+    <rect width="200" height="200" fill="url(#${id}b)"/>`;
+  // drape behind the head (ghutra / hijab)
+  if (L.head === 'ghutra_red' || L.head === 'ghutra_white') s += `<path d="M100 42C62 42 51 72 51 104C51 142 37 172 26 200H174C163 172 149 142 149 104C149 72 138 42 100 42Z" fill="${L.head === 'ghutra_red' ? `url(#${id}r)` : '#f4f4f2'}"/><path d="M100 42C62 42 51 72 51 104C51 142 37 172 26 200H174C163 172 149 142 149 104C149 72 138 42 100 42Z" fill="#000" opacity=".06"/>`;
+  if (L.head === 'hijab') s += `<path d="M100 38C56 38 48 76 50 112C52 150 30 172 20 200H180C170 172 148 150 150 112C152 76 144 38 100 38Z" fill="url(#${id}h)"/>`;
+  // body
+  s += `<path d="M14 200C20 162 58 146 100 146C142 146 180 162 186 200Z" fill="url(#${id}c)"/>`;
+  if (!f) s += `<path d="M88 146L100 166L112 146" fill="none" stroke="${shade(bodyFill, -.2)}" stroke-width="2.5"/>`;
+  // neck
+  if (!f) s += `<path d="M86 122H114V150C106 156 94 156 86 150Z" fill="${shade(sk, -.1)}"/>`;
+  // ears
+  if (L.head === 'none') s += `<ellipse cx="63" cy="100" rx="7" ry="10" fill="${shade(sk, -.05)}"/><ellipse cx="137" cy="100" rx="7" ry="10" fill="${shade(sk, -.05)}"/>`;
+  // face
+  s += f ? `<ellipse cx="100" cy="100" rx="33" ry="39" fill="url(#${id}s)"/>` : `<ellipse cx="100" cy="96" rx="36" ry="42" fill="url(#${id}s)"/>`;
+  // hair
+  if (L.head === 'none') s += `<path d="M63 92C58 46 142 46 137 92C133 70 116 62 100 62C82 62 67 70 63 92Z" fill="#1e1814"/>`;
+  // ghutra front band + agal
+  if (L.head === 'ghutra_red' || L.head === 'ghutra_white') s += `<path d="M60 84C64 46 136 46 140 84C128 68 72 68 60 84Z" fill="${L.head === 'ghutra_red' ? `url(#${id}r)` : '#fafaf8'}"/><path d="M60 84C64 46 136 46 140 84C128 68 72 68 60 84Z" fill="#000" opacity=".05"/><ellipse cx="100" cy="56" rx="35" ry="8" fill="none" stroke="#1c1c1c" stroke-width="5"/><ellipse cx="100" cy="63" rx="37" ry="8" fill="none" stroke="#2a2a2a" stroke-width="4"/>`;
+  // hijab frame + chin wrap
+  if (L.head === 'hijab') s += `<path d="M64 102C60 54 140 54 136 102C132 74 116 66 100 66C84 66 68 74 64 102Z" fill="url(#${id}h)"/><path d="M68 118C76 146 124 146 132 118L144 150C124 166 76 166 56 150Z" fill="url(#${id}h)"/>`;
+  // eyes & brows
+  const ey = f ? 100 : 96;
+  s += `<g><ellipse cx="86" cy="${ey}" rx="6.5" ry="7" fill="#fff"/><ellipse cx="114" cy="${ey}" rx="6.5" ry="7" fill="#fff"/><circle cx="87" cy="${ey + 1}" r="4" fill="#3b2a20"/><circle cx="115" cy="${ey + 1}" r="4" fill="#3b2a20"/><circle cx="88.5" cy="${ey - .5}" r="1.4" fill="#fff"/><circle cx="116.5" cy="${ey - .5}" r="1.4" fill="#fff"/></g>`;
+  s += `<path d="M77 ${ey - 12}Q86 ${ey - 17} 95 ${ey - 12}M105 ${ey - 12}Q114 ${ey - 17} 123 ${ey - 12}" stroke="${brow}" stroke-width="${f ? 2.6 : 3.6}" fill="none" stroke-linecap="round"/>`;
+  if (f) s += `<path d="M80 ${ey - 5}l-3 -3M120 ${ey - 5}l3 -3" stroke="#2a1f1a" stroke-width="1.6" stroke-linecap="round"/>`;
+  // nose & cheeks
+  s += `<path d="M100 ${ey + 4}Q95 ${ey + 15} 100 ${ey + 17}" stroke="${shade(sk, -.22)}" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="78" cy="${ey + 16}" r="7" fill="#ff6f61" opacity=".16"/><circle cx="122" cy="${ey + 16}" r="7" fill="#ff6f61" opacity=".16"/>`;
+  // beard
+  if (L.beard === 'short') s += `<path d="M64 104C66 140 88 152 100 152C112 152 134 140 136 104C130 124 117 132 100 132C83 132 70 124 64 104Z" fill="${beardC}" opacity=".88"/>`;
+  if (L.beard === 'full' || L.beard === 'white') s += `<path d="M63 98C63 146 86 164 100 164C114 164 137 146 137 98C132 122 118 134 100 134C82 134 68 122 63 98Z" fill="${beardC}"/>`;
+  if (L.beard && L.beard !== 'none') s += `<path d="M84 ${ey + 23}C92 ${ey + 17} 108 ${ey + 17} 116 ${ey + 23}C108 ${ey + 21} 92 ${ey + 21} 84 ${ey + 23}Z" fill="${beardC}" stroke="${beardC}" stroke-width="4" stroke-linejoin="round"/>`;
+  // mouth
+  s += `<path d="M89 ${ey + 27}Q100 ${ey + 35} 111 ${ey + 27}" stroke="${f ? '#b2433d' : '#6b2f25'}" stroke-width="3" fill="${f ? '#e8706a' : 'none'}" stroke-linecap="round"/>`;
+  // glasses
+  if (L.glasses) s += `<g fill="rgba(255,255,255,.18)" stroke="#2b2b30" stroke-width="2.6"><rect x="73" y="${ey - 9}" width="25" height="19" rx="7"/><rect x="102" y="${ey - 9}" width="25" height="19" rx="7"/><path d="M98 ${ey}h4" fill="none"/></g>`;
+  s += `<ellipse cx="100" cy="200" rx="120" ry="10" fill="#000" opacity=".05"/></g></svg>`;
+  return s;
+}
+function avatarHTML(key, size, cls) {
+  if (!key || !(SEED.personas || {})[key]) return '';
+  return `<span class="ava ${cls || ''}" style="--s:${size || 72}px">${avatarSVG(key)}<img src="${esc(CONFIG.MEDIA + 'customers/' + key + '.png')}" alt="" loading="lazy" onerror="this.remove()"></span>`;
+}
+function personaName(key) { const p = (SEED.personas || {})[key]; return p ? `${p.ar} · ${p.age}` : ''; }
+
+/* confetti burst for correct answers */
+function confetti(n = 70) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.createElement('canvas'); c.className = 'confetti'; document.body.appendChild(c);
+  const W = c.width = innerWidth, H = c.height = innerHeight, x = c.getContext('2d'), cols = ['#F8991D', '#188CCD', '#00A99B', '#E8532F', '#223974', '#ffd56a'];
+  const P = Array.from({ length: n }, () => ({ x: W / 2 + (Math.random() - .5) * 120, y: H * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 4, r: Math.random() * 6 + 4, c: cols[Math.floor(Math.random() * cols.length)], a: Math.random() * 6, s: Math.random() * .3 - .15 }));
+  let t = 0; const step = () => { t++; x.clearRect(0, 0, W, H); P.forEach(p => { p.vy += .45; p.x += p.vx; p.y += p.vy; p.a += p.s; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.r / 2, -p.r / 3, p.r, p.r / 1.6); x.restore(); }); if (t < 110) requestAnimationFrame(step); else c.remove(); };
+  step();
+}
+/* soft per-question timer: shows a countdown, never closes voting */
+const QTIME = { radar: 20, screen: 20, clinic: 30, detective: 40, duel: 40, boss: 45, flip: 60 };
+function timerHTML(act) { const s = QTIME[act]; return s ? `<div class="qtimer" id="qtimer" style="--p:100"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/><circle class="fg" cx="22" cy="22" r="19" pathLength="100"/></svg><b id="qtimerN">${s}</b></div>` : ''; }
+let qtT = null;
+function runTimer(act, openedAt, trainer) {
+  clearInterval(qtT); const S = QTIME[act]; if (!S) return; const T0 = openedAt || Date.now(); let last = -1, gonged = false;
+  const upd = () => {
+    const el = $('#qtimer'); if (!el) return clearInterval(qtT);
+    const left = Math.max(0, Math.ceil(S - (Date.now() - T0) / 1000)); el.style.setProperty('--p', Math.round(left * 100 / S)); $('#qtimerN').textContent = left; el.classList.toggle('low', left <= 5);
+    if (trainer && left !== last && left > 0 && left <= 5) SFX.play('tick');
+    if (trainer && left === 0 && !gonged) { gonged = true; SFX.play('gong'); }
+    last = left; if (left === 0) { el.classList.add('done'); $('#qtimerN').textContent = '⏱'; clearInterval(qtT); }
+  };
+  upd(); qtT = setInterval(upd, 250);
+}
+function muteBtn() { return `<button class="btn ghost sm" id="muteB" title="Sound on / off" aria-label="Sound on or off">${SFX.muted ? '🔇' : '🔊'}</button>`; }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#muteB'); if (b) { SFX.toggle(); b.textContent = SFX.muted ? '🔇' : '🔊'; } const v = e.target.closest && e.target.closest('[data-voice]'); if (v) { const d = v.dataset; if (v.classList.contains('on')) VOICE.stop(); else VOICE.play(d.voice, d.text, d.p, v); } });
+
+/* ============================ shared renderers ============================ */
+const ACTS = () => SEED_ACTS || [];
+let SEED_ACTS = null, TEAMS = [], PRESETS = [];
+const teamColor = n => (TEAMS.find(t => t.name === n) || {}).color || '#223974';
+const tchip = n => `<span class="tchip" style="--c:${esc(teamColor(n))}"><i></i>${esc(n)}</span>`;
+const referIcon = `<svg viewBox="0 0 64 64" width="78" height="78" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="16" fill="#E8532F"/><path d="M32 16v32M16 32h32" stroke="#fff" stroke-width="8" stroke-linecap="round"/></svg>`;
+function devPhoto(o) {
+  if (o.img === 'refer.webp' || /^refer/i.test(o.t)) return referIcon;
+  if (!o.img) return `<div class="ini">${esc(initials(o.t))}</div>`;
+  const sl = devSlug(o.t);
+  return `<img src="${esc((CONFIG.PRODUCTS || 'products/') + sl + '.' + PEXT[0])}" alt="" data-s="${esc(sl)}" data-n="0" data-w="${esc(img(o.img))}" onerror="devImgErr(this)" data-i="${esc(initials(o.t))}">`;
+}
+// device photo lookup: products/<slug>.png → .jpg → .jpeg → .webp → original web image → initials
+const PEXT = ['png', 'jpg', 'jpeg', 'webp'];
+function devSlug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+function devImgErr(el) {
+  const n = +(el.dataset.n || 0) + 1; el.dataset.n = n;
+  if (n < PEXT.length) { el.src = (CONFIG.PRODUCTS || 'products/') + el.dataset.s + '.' + PEXT[n]; return; }
+  if (el.dataset.w && !el.dataset.wt) { el.dataset.wt = '1'; el.src = el.dataset.w; return; }
+  el.onerror = null; el.replaceWith(Object.assign(document.createElement('div'), { className: 'ini', textContent: el.dataset.i }));
+}
+function optionsHTML(it, tag) {
+  const keys = Object.keys(it.opts || {});
+  const hasImg = keys.some(k => it.opts[k].img);
+  if (hasImg) return `<div class="devs" id="arena">${keys.map(k => { const o = it.opts[k]; return `<${tag} class="dev" data-k="${k}" ${tag === 'button' ? 'type="button"' : ''}><span class="let">${k}</span><div class="ph">${devPhoto(o)}</div><div class="nm" dir="auto">${esc(o.t)}</div><div class="pct"></div><div class="bar"></div></${tag}>`; }).join('')}</div>`;
+  return `<div class="opts" id="arena">${keys.map(k => { const o = it.opts[k]; return `<${tag} class="opt" data-k="${k}" dir="${dir(o.t)}" ${tag === 'button' ? 'type="button"' : ''}><span class="let">${k}</span><span class="pct"></span>${esc(o.t)}<span class="bar"></span></${tag}>`; }).join('')}</div>`;
+}
+function headHTML(it, act, qn, total, opts) {
+  const boss = it.activity === 'boss';
+  const tm = it.kind === 'question' && opts && opts.timer ? timerHTML(it.activity) : '';
+  let ds = '';
+  if (it.activity === 'detective') { const ST = [['Ask', '🔍 Ask'], ['Follow-up', '💬 Follow-up'], ['Recommend', '💊 Recommend'], ['Unmask', '🎭 Unmask'], ['Tip', '💡 Tip']], cur = ST.findIndex(x => it.title.indexOf(x[0]) >= 0); ds = `<div class="dsteps">${ST.map((x, j) => `<span class="${j === cur ? 'on' : j < cur ? 'done' : ''}">${x[1]}</span>`).join('')}</div>`; }
+  return `<div class="qhead"><span class="pill ${boss ? 'boss' : ''}">${esc(act ? act.title : '')}${boss ? ' · ×3' : ''}</span><span class="rt"><span class="small muted">${esc(it.round)}${it.kind === 'question' && total ? ' · Q' + qn + '/' + total : ''}${it.diff > 1 && it.kind === 'question' ? ' · ' + '★'.repeat(it.diff) : ''}</span>${tm}</span></div>${ds}
+    <div class="qtitle" dir="auto">${esc(it.title)}</div>`;
+}
+function vid(p, t) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return (p || 'customer') + '-' + h.toString(16).padStart(8, '0'); }
+function custHTML(p, text, note, big, cls) {
+  if (!p) return `<div class="bubble ${cls || ''}" dir="${dir(text)}"><small>${note || '🧑 Customer'}</small>«${esc(text)}»</div>`;
+  return `<div class="cust ${big ? 'big' : ''} ${cls || ''}">${avatarHTML(p, big ? 96 : 62)}<div class="cbody"><div class="cname">${esc(personaName(p))}${note ? ` · <span>${esc(note)}</span>` : ''}</div><div class="bubble" dir="${dir(text)}">«${esc(text)}»<button class="vbtn" type="button" data-voice="${esc(vid(p, text))}" data-text="${esc(text)}" data-p="${esc(p)}" aria-label="Play the customer's voice">🔊</button></div></div></div>`;
+}
+function autoVoice(it) { if (!it || !it.customer || !it.persona) return; const b = $('.cust .vbtn'); VOICE.play(vid(it.persona, it.customer), it.customer, it.persona, b); }
+function contextHTML(it, big) {
+  let h = '';
+  if (it.screen && it.screen.type) h += `<div class="screen">${screenSVG(it.screen)}</div>`;
+  if (it.customer) h += custHTML(it.persona, it.customer, it.activity === 'clinic' ? '🔁 The customer is back' : '', big);
+  if (it.reply) h += custHTML(it.persona, it.reply, 'replies', false, 'reply');
+  if (it.stem && it.kind === 'question') h += `<div class="stem" dir="${dir(it.stem)}">${esc(it.stem)}</div>`;
+  if (it.multi) h += `<div class="multitag">✔✔ Select ALL suitable devices · اختار كل الأجهزة المناسبة</div>`;
+  return h;
+}
+function paintBars(root, counts, correct, mine) {
+  if (!root) return 0;
+  const total = Object.values(counts || {}).reduce((a, b) => a + b, 0), base = (L.item && L.item.multi && L.answeredN) || (T.d && T.d.item && T.d.item.multi && (T.d.liveN || (T.d.state.reveal || {}).answered)) || total;
+  $$('[data-k]', root).forEach(c => {
+    const k = c.dataset.k, n = (counts || {})[k] || 0, p = base ? Math.round(n * 100 / base) : 0;
+    const bar = $('.bar', c); if (bar) bar.style.width = p + '%';
+    const pc = $('.pct', c); if (pc) pc.textContent = total ? p + '% · ' + n : '';
+    const inC = !!correct && String(correct).indexOf(k) >= 0, inM = !!mine && String(mine).indexOf(k) >= 0;
+    if (correct) { c.classList.toggle('ok', inC); c.classList.toggle('dim', !inC && !inM); }
+    if (mine) c.classList.toggle('sel', inM);
+  });
+  return total;
+}
+function revealExtras(it) {
+  let h = '';
+  if (it.explanation) h += `<div class="explain" dir="auto">💡 ${esc(it.explanation)}</div>`;
+  if (it.fab && it.fab.f) h += `<div class="fab"><div dir="auto"><b>F · Feature</b> ${esc(it.fab.f)}</div><div dir="auto"><b>A · Advantage</b> ${esc(it.fab.a)}</div><div dir="auto"><b>B · Benefit</b> ${esc(it.fab.b)}</div></div>`;
+  if (it.refer) h += `<div class="refer" dir="auto"><b>🛡️ Safety call – refer.</b> ${esc(it.refer)}</div>`;
+  return h;
+}
+function reflectHTML(it, trainer, shown) {
+  if (it.kind === 'tip') return `<div class="tipflow" dir="rtl">${(it.tip || []).map((t, i) => (i ? '<span class="ar2">←</span>' : '') + `<div class="st"><b>${i + 1}</b>${esc(t)}</div>`).join('')}</div>`;
+  return `${custHTML(it.persona, it.customer, 'Same sentence…', trainer)}<p class="muted small">${esc(it.stem)}</p>
+    <div class="cards4">${(it.cards || []).map((c, i) => { const open = trainer ? (shown === 'all' || (shown || []).indexOf(i) >= 0) : !!c.need; return `<${trainer ? 'button type="button"' : 'div'} class="ucard ${c.hl ? 'hl' : ''}" data-i="${i}">${c.hl ? '<span class="hltag">Our customer</span>' : ''}${c.p ? `<div class="who">${avatarHTML(c.p, 42)}<span>${esc(personaName(c.p))}</span></div>` : ''}<div class="qt" dir="${dir(c.q)}">«${esc(c.q)}»</div><div class="need ${open ? '' : trainer ? 'blur' : 'hide'}">${c.need ? esc(c.need) : '••••••••••••••'}</div></${trainer ? 'button' : 'div'}>`; }).join('')}</div>`;
+}
+function teamBoardHTML(b, myTeam) {
+  const max = Math.max(1, ...b.teams.map(t => t.score));
+  return `<div class="tboard">${b.teams.map(t => `<div class="trow r${t.r} ${t.team === myTeam ? 'me' : ''}" style="--c:${esc(t.color)}"><div class="rk">${t.r}</div><div><div class="nm">${tchip(t.team)}</div><div class="track"><i style="width:${Math.round(t.score * 100 / max)}%"></i></div><div class="small muted">${t.members} players · avg ${t.avg}${t.awards ? ' · +' + t.awards + ' team awards' : ''}</div></div><div class="sc">${t.score}<small>points</small></div></div>`).join('')}</div>`;
+}
+function badgesHTML(b) {
+  const B = [[badgeSVG('asker', 40), 'Sharp Asker', b.badges.asker], [badgeSVG('safety', 40), 'Safety Hero', b.badges.safety]];
+  return `<div class="badges">${B.map(x => `<div class="badge"><div class="ic">${x[0]}</div><div><b>${x[1]}</b><span dir="auto">${x[2] ? esc(x[2].n) + ' · ' + esc(x[2].team) : 'Not earned yet'}</span></div></div>`).join('')}</div>`;
+}
+function mvpHTML(b, n) { return b.players.slice(0, n).map(p => `<div class="mvp"><span dir="auto"><b>${p.r}.</b> ${esc(p.n)} <span class="muted small">${esc(p.team)}</span></span><b>${p.p}</b></div>`).join('') || '<p class="muted small">No points yet.</p>'; }
+
+/* ============================ landing ============================ */
+function demoNote() { return DEMO ? `<div class="demo"><b>Demo mode.</b> No server is connected: everything runs in this browser with 12 simulated players. Trainer login: <b>trainer</b> / any password. Open the join link in another tab to play as a participant.</div>` : ''; }
+function goLanding(tab) {
+  Poller.stop(); setAcc(PAGE.color || '#188CCD'); setTop('');
+  const trainerOnly = PAGE.mode === 'awards' || PAGE.mode === 'flip', boardOnly = PAGE.mode === 'board';
+  const t = trainerOnly ? 'trainer' : boardOnly ? 'join' : (tab || (params.get('tab') === 'trainer' ? 'trainer' : 'join'));
+  setApp(`<div class="center"><div class="hero card pad">${demoNote()}<div class="eyebrow">${esc(PAGE.eyebrow)}</div><div class="h1">${esc(PAGE.title)}</div>
+    <p class="muted">${esc(PAGE.sub)}</p>
+    ${trainerOnly || boardOnly ? '' : `<div class="seg"><button data-t="join" class="${t === 'join' ? 'on' : ''}">Join session</button><button data-t="trainer" class="${t === 'trainer' ? 'on' : ''}">Trainer</button></div>`}<div id="pane" style="margin-top:14px"></div></div></div>`);
+  const show = w => {
+    $$('.seg button').forEach(b => b.classList.toggle('on', b.dataset.t === w));
+    if (w === 'join') {
+      $('#pane').innerHTML = `<form id="f"><label class="f" for="code">Session code</label><input id="code" placeholder="MD-001" autocomplete="off" required><div style="height:12px"></div><button class="btn block lg">${boardOnly ? 'Show leaderboard' : 'Join'}</button></form>`;
+      $('#f').onsubmit = e => { e.preventDefault(); const c = $('#code').value.trim().toUpperCase(); if (c) location.href = location.pathname + '?run=' + encodeURIComponent(c) + (params.get('demo') === '1' ? '&demo=1' : ''); };
+    } else {
+      $('#pane').innerHTML = `<form id="f"><label class="f" for="u">Username</label><input id="u" autocomplete="username" required><label class="f" for="p">Password</label><input id="p" type="password" autocomplete="current-password" ${DEMO ? '' : 'required'}><div style="height:12px"></div><button class="btn block lg" id="go">Log in</button></form>`;
+      $('#f').onsubmit = async e => {
+        e.preventDefault(); const b = $('#go'); b.disabled = true; b.innerHTML = '<span class="spinner"></span>';
+        try { const r = await api('login', { username: $('#u').value, password: $('#p').value || 'x' }, true, 1); store.set('md_trainer', { token: r.token, name: r.name, code: r.code, at: Date.now() }); goTrainerHome(); }
+        catch (err) { handleErr(err); b.disabled = false; b.textContent = 'Log in'; }
+      };
+    }
+  };
+  $$('.seg button').forEach(b => b.onclick = () => show(b.dataset.t)); show(t);
+  if (DEMO && !boardOnly) {
+    const q = document.createElement('div');
+    q.innerHTML = `<div style="height:14px"></div><button class="btn orange block lg" id="quick">⚡ Try the demo in 1 click</button><p class="muted small" style="margin:8px 0 0">Opens the trainer screen here with 12 simulated players${trainerOnly ? '' : ', and a participant screen in a new tab so you can answer yourself'}.</p>`;
+    $('.hero').appendChild(q); $('#quick').onclick = quickDemo;
+  }
+  if (DEMO && t === 'join') { try { const D = store.get(DEMO_KEY); const last = D && D.runs && D.runs.length ? D.runs[D.runs.length - 1].runId : ''; if (last && $('#code')) $('#code').value = last; } catch (e) {} }
+}
+async function quickDemo() {
+  const b = $('#quick'); b.disabled = true; b.innerHTML = '<span class="spinner"></span>';
+  try {
+    const r = await api('login', { username: 'trainer', password: 'x' }, true, 1);
+    store.set('md_trainer', { token: r.token, name: r.name, code: r.code, at: Date.now() }); T.auth = store.get('md_trainer');
+    const runs = (await api('runs', { token: r.token })).runs || [];
+    let id = runs.length ? runs[0].runId : '';
+    if (!id) { id = (await api('createRun', { token: r.token, nTeams: 5 }, true)).runId; demoAddBots(id); }
+    if (PAGE.mode === 'activity') {
+      const st = await api('state', { runId: id });
+      if (st.state.activity !== PAGE.act || st.state.phase === 'lobby' || st.state.phase === 'ended') await api('advance', { token: r.token, runId: id, op: 'activity', to: PAGE.act }, true);
+      window.open(joinUrl(id), '_blank');
+    }
+    openPage(id);
+  } catch (e) { handleErr(e); b.disabled = false; b.textContent = '⚡ Try the demo in 1 click'; }
+}
+
+/* ============================ learner ============================ */
+const L = { runId: '', me: null, v: '', key: '', state: null, item: null, act: null, pick: null, sending: false, board: null, lbvSeen: -1 };
+async function learnerStart(runId) {
+  L.runId = runId.toUpperCase(); L.me = store.get('md_p_' + L.runId);
+  setTop(`<span class="chip">${esc(L.runId)}</span>`);
+  if (L.me && L.me.pid) return rejoin();
+  try { const r = await api('state', { runId: L.runId }); L.nTeams = r.state.nTeams; L.trainer = r.state.trainer; } catch (e) { if (/not found/i.test(e.message)) return showJoin('Session code not found.'); }
+  showJoin();
+}
+function showJoin(err) {
+  Poller.stop();
+  let team = '';
+  setApp(`<div class="center"><div class="hero card pad" style="text-align:start">${demoNote()}<div class="eyebrow">Session ${esc(L.runId)}</div><div class="h1" style="font-size:28px">Join the game</div>
+    <form id="jf"><label class="f" for="nm">Full name</label><input id="nm" maxlength="40" required dir="auto" autocomplete="name">
+    <label class="f">Your team</label><div class="teams">${TEAMS.slice(0, L.nTeams || TEAMS.length).map(t => `<button type="button" data-t="${esc(t.name)}" style="--c:${esc(t.color)}"><i></i>${esc(t.name)}</button>`).join('')}</div>
+    <label class="f" for="em">Employee ID (optional)</label><input id="em" maxlength="20" inputmode="numeric">
+    <div style="height:14px"></div><button class="btn block lg" id="jb">Join</button></form>${err ? `<p style="color:#b4380b;font-weight:600">${esc(err)}</p>` : ''}</div></div>`);
+  $$('.teams button').forEach(b => b.onclick = () => { team = b.dataset.t; $$('.teams button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#jf').onsubmit = async e => {
+    e.preventDefault(); if (!team) return toast('Choose your team');
+    const b = $('#jb'); b.disabled = true; b.innerHTML = '<span class="spinner"></span>';
+    try { const r = await api('join', { runId: L.runId, name: $('#nm').value, team, emp: $('#em').value }, true, 5); L.me = { pid: r.pid, name: r.name, team: r.team }; store.set('md_p_' + L.runId, L.me); loop(); }
+    catch (er) { showJoin(/not found/i.test(er.message) ? 'Session code not found.' : er.message); }
+  };
+}
+async function rejoin() {
+  try { const r = await api('join', { runId: L.runId, name: L.me.name, team: L.me.team, pid: L.me.pid }, true, 5); L.me.team = r.team; loop(); }
+  catch (e) { if (/not found/i.test(e.message)) { store.del('md_p_' + L.runId); return showJoin('Session code not found.'); } handleErr(e); setTimeout(rejoin, 3000); }
+}
+function loop() { L.v = ''; L.key = ''; setApp('<div class="center"><span class="spinner"></span></div>'); setTop(`<span class="chip">${esc(L.runId)}</span><span class="chip">${esc(L.me.name.split(' ')[0])}</span>`); Poller.start(tick, CONFIG.POLL.learner); }
+async function tick() {
+  const r = await api('state', { runId: L.runId, v: L.v, pid: L.me.pid });
+  const lbv = r.same ? r.lbv : r.state.lbv;
+  if (lbv !== L.lbvSeen) { L.lbvSeen = lbv; try { const b = await api('board', { runId: L.runId }); L.board = b; paintScore(); } catch (e) {} }
+  if (r.same) return;
+  L.v = r.state.v; L.state = r.state; L.item = r.item; L.act = r.act; L.qn = r.qn; L.total = r.total; L.mine = r.mine;
+  const k = r.state.v + '|' + r.state.phase + '|' + r.state.itemId;
+  if (k !== L.key) { L.key = k; renderLearner(); }
+}
+function myRow() { return L.board ? L.board.players.find(p => p.k === L.me.pid) : null; }
+function myTeamRow() { return L.board ? L.board.teams.find(t => t.team === L.me.team) : null; }
+function scoreBar() {
+  const r = myRow(), t = myTeamRow();
+  return `<div class="scorebar"><div><b id="myPts">${r ? r.p : 0}</b><span>My points</span></div><div><b id="tRank">${t ? '#' + t.r : '–'}</b><span>${esc(L.me.team)}</span></div><div><b id="tPts">${t ? t.score : 0}</b><span>Team points</span></div></div>`;
+}
+function paintScore() { const r = myRow(), t = myTeamRow(); if ($('#myPts')) $('#myPts').textContent = r ? r.p : 0; if ($('#tRank')) $('#tRank').textContent = t ? '#' + t.r : '–'; if ($('#tPts')) $('#tPts').textContent = t ? t.score : 0; if ($('#lboard') && L.board) $('#lboard').innerHTML = teamBoardHTML(L.board, L.me.team); }
+let timerT = null;
+function renderLearner() {
+  const s = L.state, it = L.item; clearInterval(timerT); clearInterval(qtT); VOICE.stop();
+  const fresh = L.lastK !== s.phase + '|' + s.itemId; L.lastK = s.phase + '|' + s.itemId;
+  setAcc(L.act ? L.act.color : '#188CCD');
+  const here = s.activity === PAGE.act;
+  if (s.phase !== 'ended' && (s.phase === 'lobby' || !it || !here)) {
+    setApp(`<div style="max-width:640px;margin:0 auto">${scoreBar()}<div class="card pad" style="text-align:center"><div class="waitava">${Object.keys(SEED.personas || {}).slice(0, 5).map((k, j) => avatarHTML(k, 54)).join('')}</div><div class="h2" dir="auto">You're in, ${esc(L.me.name.split(' ')[0])}!</div><p class="muted">${tchip(L.me.team)} · ${s.activity && !here ? 'Your trainer is running another game now – open that game\'s link.' : 'waiting for the trainer to start ' + esc(PAGE.title)}</p></div><div class="card pad" style="margin-top:12px"><div class="h2" style="margin-bottom:10px">Team standings</div><div id="lboard">${L.board ? teamBoardHTML(L.board, L.me.team) : ''}</div></div></div>`);
+    return;
+  }
+  if (s.phase === 'ended') {
+    const t = myTeamRow();
+    setApp(`<div style="max-width:640px;margin:0 auto"><div class="card pad"><div class="eyebrow">Game over</div><div class="h1" style="font-size:26px">Final standings</div><p>${t ? `${tchip(L.me.team)} finished <b>#${t.r}</b> with <b>${t.score}</b> points.` : ''}</p><div id="lboard">${L.board ? teamBoardHTML(L.board, L.me.team) : ''}</div><div style="height:12px"></div>${L.board ? badgesHTML(L.board) : ''}</div></div>`);
+    return;
+  }
+  if (it.kind !== 'question') {
+    if (fresh) SFX.play('flip');
+    setApp(`<div style="max-width:760px;margin:0 auto">${scoreBar()}<div class="card pad q">${headHTML(it, L.act)}${reflectHTML(it, false)}<div class="wait">Discussion time — follow your trainer</div></div></div>`);
+    return;
+  }
+  if (s.phase === 'open') {
+    const mine = L.mine; L.pick = mine || null;
+    const timer = '';
+    if (fresh && !mine) SFX.play('whoosh');
+    setApp(`<div style="max-width:760px;margin:0 auto">${scoreBar()}<div class="card pad q">${headHTML(it, L.act, L.qn, L.total, { timer: !mine })}${timer}${contextHTML(it)}${optionsHTML(it, mine ? 'div' : 'button')}
+      <div id="lstat">${mine ? `<div class="wait">Answer locked: <b>${esc(mine.split('').join(' + '))}</b> · waiting for the reveal…</div>` : ''}</div>
+      ${mine ? '' : `<div class="submitbar" id="sbar"><div class="hint" id="hint">Tap an option, then submit</div><button class="btn orange" id="sub" disabled>Submit</button></div>`}</div></div>`);
+    if (mine) paintBars($('#arena'), {}, '', mine);
+    else {
+      $$('#arena [data-k]').forEach(c => c.onclick = () => {
+        if (L.sending) return;
+        if (it.multi) { c.classList.toggle('sel'); L.pick = $$('#arena [data-k].sel').map(x => x.dataset.k).sort().join(''); }
+        else { L.pick = c.dataset.k; $$('#arena [data-k]').forEach(x => x.classList.toggle('sel', x === c)); }
+        const b = $('#sub'), lbl = (L.pick || '').split('').join(' + ');
+        $('#hint').innerHTML = L.pick ? 'Selected <b>' + esc(lbl) + '</b>' : (it.multi ? 'Tap every suitable option, then submit' : 'Tap an option, then submit');
+        b.disabled = !L.pick; b.textContent = L.pick ? 'Submit ' + lbl : 'Submit';
+      });
+      $('#sub').onclick = submit;
+      runTimer(it.activity, s.openedAt, false);
+    }
+    if (timer) { const T0 = s.openedAt || Date.now(), D = 20000; const upd = () => { const left = Math.max(0, D - (Date.now() - T0)); const b = $('#tbar'); if (b) b.style.width = (left * 100 / D) + '%'; }; upd(); timerT = setInterval(upd, 1000); }
+    return;
+  }
+  // revealed
+  const rv = s.reveal || {}, mine = L.mine, my = (rv.pts || {})[L.me.pid];
+  const ok = mine && mine === rv.correct, gained = my ? my[0] + my[1] + my[2] : 0;
+  const msg = ok ? (my && my[1] === 50 ? 'Fastest correct! 🥇' : 'Correct!') : mine ? 'Not this time — see why below.' : 'You didn\'t answer this one.';
+  const parts = ok && my ? [`<span>+${my[0]} correct</span>`, my[1] ? `<span>⚡ +${my[1]} speed</span>` : '', my[2] ? `<span>🔥 +${my[2]} streak ×${my[3]}</span>` : ''].join('') : '';
+  if (fresh) { if (ok) { SFX.play('correct'); confetti(); } else if (mine) SFX.play('wrong'); }
+  setApp(`<div style="max-width:760px;margin:0 auto">${scoreBar()}<div class="verdict ${ok ? 'ok' : 'no'}"><span class="em">${ok ? '🏆' : mine ? '💡' : '⏱️'}</span><div>${msg}${parts ? `<div class="breakdown">${parts}</div>` : ''}</div><span class="pts">+${gained}</span></div>
+    <div class="card pad q">${headHTML(it, L.act, L.qn, L.total)}${contextHTML(it)}${optionsHTML(it, 'div')}${revealExtras(it)}</div></div>`);
+  L.answeredN = rv.answered; paintBars($('#arena'), rv.counts, rv.correct, mine);
+}
+async function submit() {
+  const k = L.pick, it = L.item; if (!k || L.sending) return; L.sending = true;
+  const b = $('#sub'); b.disabled = true; b.innerHTML = '<span class="spinner"></span>';
+  try {
+    let r; try { r = await api('answer', { runId: L.runId, pid: L.me.pid, itemId: it.id, choice: k }, true, 4); }
+    catch (e) { if (e.message !== 'NOJOIN') throw e; await api('join', { runId: L.runId, name: L.me.name, team: L.me.team, pid: L.me.pid }, true, 5); r = await api('answer', { runId: L.runId, pid: L.me.pid, itemId: it.id, choice: k }, true, 4); }
+    L.mine = r.choice; $('#sbar') && $('#sbar').remove(); SFX.play('pop');
+    $$('#arena [data-k]').forEach(c => { const on = k.indexOf(c.dataset.k) >= 0; c.classList.toggle('sel', on); c.classList.toggle('dim', !on); c.onclick = null; });
+    $('#lstat').innerHTML = `<div class="wait">Answer locked: <b>${esc(k.split('').join(' + '))}</b> · waiting for the reveal…</div>`;
+  } catch (e) { handleErr(e); if (/closed|Already/i.test(e.message)) Poller.now(); else { b.disabled = false; b.textContent = 'Submit ' + k; } }
+  finally { L.sending = false; }
+}
+
+/* ============================ trainer ============================ */
+const T = { auth: null, runId: '', d: null, key: '', busy: false, tab: '' };
+function trainerTop(extra) { setTop(`${extra || ''}<span class="chip">${esc(T.auth.name)}</span><button class="btn ghost sm" id="logout">Log out</button>`); $('#logout').onclick = () => { store.del('md_trainer'); store.del('md_run'); goLanding('trainer'); }; }
+async function goTrainerHome() {
+  Poller.stop(); setAcc('#188CCD'); T.auth = store.get('md_trainer'); store.del('md_run');
+  if (!T.auth) return goLanding('trainer');
+  trainerTop();
+  setApp(`${demoNote()}<div class="row" style="justify-content:space-between;margin-bottom:14px"><div><div class="eyebrow">${esc(PAGE.title)} · Trainer</div><div class="h1">Welcome, ${esc(T.auth.name)}</div><div class="muted small">Your sessions start with <b>${esc(T.auth.code || 'MD')}-</b> – other trainers' sessions and leaderboards are separate.</div></div><div class="row"><label class="small muted" for="nT">Teams</label><select id="nT" class="tsel">${[2, 3, 4, 5, 6].filter(n => n <= SEED.teams.length).map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n} teams</option>`).join('')}</select><button class="btn orange lg" id="newRun">+ New session</button></div></div><div class="card pad"><div class="h2" style="margin-bottom:10px">Sessions</div><div id="runs" style="display:grid;gap:8px"><span class="spinner"></span></div></div>`);
+  $('#newRun').onclick = async e => { const b = e.currentTarget; b.disabled = true; try { const r = await api('createRun', { token: T.auth.token, nTeams: Number($('#nT').value) }, true); if (DEMO) demoAddBots(r.runId); openPage(r.runId); } catch (er) { handleErr(er); b.disabled = false; } };
+  try {
+    const r = await api('runs', { token: T.auth.token });
+    $('#runs').innerHTML = r.runs.length ? r.runs.map(x => `<div class="runrow"><div><b style="font-size:18px">${esc(x.runId)}</b> <span class="muted small">${x.created ? new Date(x.created).toLocaleString() : ''} · ${x.nTeams || ''} teams · ${x.participants} players · ${esc(x.phase || '')}</span></div><div class="row"><button class="btn ghost sm" data-res="${esc(x.runId)}">Results</button><button class="btn sm" data-open="${esc(x.runId)}">Open</button></div></div>`).join('') : '<p class="muted">No sessions yet. Create one for each training day.</p>';
+    $$('[data-open]').forEach(b => b.onclick = () => openPage(b.dataset.open));
+    $$('[data-res]').forEach(b => b.onclick = () => showResults(b.dataset.res));
+  } catch (e) { handleErr(e); }
+}
+function openPage(id) { if (PAGE.mode === 'awards') return openAwards(id); if (PAGE.mode === 'flip') return openFlip(id); openRun(id); }
+function openRun(id) { T.runId = id; T.key = ''; T.d = null; store.set('md_run', id); trainerTop(`<span class="chip">${esc(id)}</span>`); setApp('<div class="center"><span class="spinner"></span></div>'); Poller.start(tTick, CONFIG.POLL.trainer); }
+async function tTick() {
+  const d = await api('tstate', { token: T.auth.token, runId: T.runId }); T.d = d; TEAMS = d.teams; PRESETS = d.presets; SEED_ACTS = d.activities;
+  const s = d.state, k = s.v + '|' + s.phase + '|' + s.itemId + '|' + T.tab;
+  if (k !== T.key) { T.key = k; renderTrainer(); } else patchTrainer();
+}
+async function adv(op, to) {
+  if (T.busy) return; T.busy = true;
+  try { await api('advance', { token: T.auth.token, runId: T.runId, op, to: to == null ? '' : to }, true); T.key = ''; await tTick(); }
+  catch (e) { handleErr(e); } finally { T.busy = false; }
+}
+function shareModal() {
+  const u = joinUrl(T.runId);
+  const m = modal(`<div class="eyebrow">Invite participants</div><div class="h2">Send the link in the Zoom chat</div><p class="small muted">Participants open it on the same phone or laptop they use for Zoom. Name and team are kept for the next games.</p>${shareBlock(T.runId)}<div class="code" style="margin-top:10px">${esc(T.runId)}</div><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-close>Close</button></div>`);
+  wireShare(m, T.runId);
+}
+function renderTrainer() {
+  const d = T.d, s = d.state, it = d.item, act = d.activities.find(a => a.key === s.activity);
+  setAcc(PAGE.color || (act ? act.color : '#188CCD')); clearInterval(qtT);
+  const tk = s.phase + '|' + s.itemId + '|' + s.activity, fresh = T.lastK !== tk && s.activity === PAGE.act; T.lastK = tk;
+  const autoV = store.get('md_autovoice') !== 0;
+  const tabs = '';
+  const ctrl = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="row"><span class="chip light">👥 <b id="pc">${d.participants.length}</b></span><button class="btn ghost sm" id="share">🔗 Share link</button><a class="btn ghost sm" href="${esc(boardUrl(T.runId))}" target="_blank" rel="noopener">Leaderboard screen</a><button class="btn ghost sm" id="home">All sessions</button><button class="btn ghost sm" id="autoV" title="Play the customer's voice automatically when a question opens">🗣 Auto voice: ${autoV ? 'On' : 'Off'}</button></div><div class="row">${s.activity === PAGE.act && s.phase !== 'lobby' && s.phase !== 'ended' ? '<button class="btn ghost sm" id="lobby">Pause (lobby)</button>' : ''}</div></div>`;
+  let main = '';
+  if (s.phase === 'ended') main = `<div class="card pad"><div class="eyebrow">Game over</div><div class="h2">This session was ended from the Team Awards page.</div><p class="muted">Reopen it there if you need to continue.</p></div>`;
+  else if (s.activity !== PAGE.act || s.phase === 'lobby' || !it) main = `<div class="card pad" style="text-align:center"><div class="eyebrow">${esc(PAGE.title)}</div><div class="h2">${s.activity && s.activity !== PAGE.act && s.phase !== 'lobby' ? 'Another game is running in this session' : 'Ready to start'}</div><p class="muted">${d.participants.length} participants joined. Copy the message and paste it in the Zoom chat – players who joined another game keep their name and team.</p>${shareBlock(T.runId)}<div class="code" style="margin-top:10px">${esc(T.runId)}</div><div style="height:14px"></div><button class="btn orange lg" id="startAct">▶ Start ${esc(PAGE.title)}</button></div>`;
+  else if (false) main = `<div class="card pad" style="text-align:center"><div class="eyebrow">Lobby</div><div class="h2">Choose a game above to start</div><p class="muted">${d.participants.length} participants joined.</p><div class="qr">${qrImg(joinUrl(T.runId))}</div><div class="code">${esc(T.runId)}</div></div>`;
+  else if (s.phase === 'ended') main = `<div class="card pad"><div class="eyebrow">Game over</div><div class="h2">Final standings are on the leaderboard screen.</div><div class="row" style="margin-top:10px"><button class="btn" id="resBtn">Full results</button></div></div>`;
+  else {
+    const list = d.outline, i = s.idx;
+    const stepper = `<div class="stepper">${list.map((o, j) => `<button class="${o.kind !== 'question' ? 'r' : ''} ${o.done ? 'done' : ''} ${j === i ? 'now' : ''}" data-go="${j}" title="${esc(o.label)}">${j + 1}</button>`).join('')}</div>`;
+    const btn = s.phase === 'open' ? `<button class="btn orange lg" id="main" data-op="reveal">Reveal answer</button>` : (i + 1 < list.length ? `<button class="btn acc lg" id="main" data-op="next">Next →</button>` : `<button class="btn acc lg" id="main" data-op="lobby">Finish game ✓</button>`);
+    let body;
+    if (it.kind !== 'question') body = reflectHTML(it, true, s.shown) + (it.kind === 'reflect' ? `<div class="row" style="margin-top:12px"><button class="btn ghost sm" id="revAll">Reveal all</button><span class="small muted">Ask the room first, then click a card to reveal it on every phone.</span></div>` : '');
+    else body = contextHTML(it, true) + optionsHTML(it, 'div') + (s.phase === 'revealed' ? revealExtras(it) + speedWall(s.reveal) : '');
+    main = `${stepper}<div class="tgrid"><div class="card pad q tview">${headHTML(it, act, list.slice(0, i + 1).filter(x => x.kind === 'question').length, list.filter(x => x.kind === 'question').length, { timer: s.phase === 'open' })}${body}</div>
+      <div class="side"><div class="card pad"><div class="row" style="gap:14px"><div class="ring" id="ring"><b id="ringT">0%</b></div><div><div class="h2"><span id="ans">0</span> / <span id="tot">${d.participants.length}</span></div><div class="small muted">${s.phase === 'open' ? 'answered · voting open' : s.phase === 'revealed' ? 'answered · revealed' : 'discussion'}</div></div></div></div>
+      <div class="card pad"><div class="row"><button class="btn ghost sm" id="prev" ${i <= 0 ? 'disabled' : ''}>← Prev</button>${btn}</div><p class="small muted" style="margin:10px 0 0">Keyboard: → / Space = next step · ← = previous.</p></div>
+      <div class="card pad"><div class="h2" style="font-size:15px;margin-bottom:8px">Teams</div><div id="miniBoard" class="small"></div></div></div></div>`;
+  }
+  setApp(ctrl + tabs + '<div style="height:12px"></div>' + main);
+  $('#share').onclick = shareModal; $('#home').onclick = goTrainerHome;
+  $('#autoV').onclick = () => { store.set('md_autovoice', autoV ? 0 : 1); T.lastK = tk; renderTrainer(); };
+  if (it && s.activity === PAGE.act && s.phase !== 'ended' && s.phase !== 'lobby') {
+    if (it.kind === 'question' && s.phase === 'open') runTimer(it.activity, s.openedAt, true);
+    if (fresh) {
+      if (it.kind !== 'question') SFX.play('flip');
+      else if (s.phase === 'open') { SFX.play('whoosh'); if (autoV) setTimeout(() => autoVoice(it), 450); }
+      else if (s.phase === 'revealed') SFX.play('reveal');
+    }
+  }
+  const en = $('#end'); if (en) en.onclick = () => { const m = modal(`<div class="h2">End the game?</div><p class="muted">Players will see the final standings. You can reopen it later.</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-close>Cancel</button><button class="btn orange" id="okEnd">End game</button></div>`); $('#okEnd', m).onclick = () => { m.remove(); adv('end'); }; };
+  const ro = $('#reopen'); if (ro) ro.onclick = () => adv('reopen');
+  const lb = $('#lobby'); if (lb) lb.onclick = () => adv('lobby');
+  const sa = $('#startAct'); if (sa) { sa.onclick = () => adv('activity', PAGE.act); wireShare($('#app'), T.runId); }
+  $$('[data-go]').forEach(b => b.onclick = () => adv('goto', Number(b.dataset.go)));
+  const mb = $('#main'); if (mb) mb.onclick = () => mb.dataset.op === 'reveal' ? adv('reveal') : mb.dataset.op === 'lobby' ? adv('lobby') : adv('goto', s.idx + 1);
+  const pv = $('#prev'); if (pv) pv.onclick = () => adv('goto', s.idx - 1);
+  $$('button.ucard').forEach(c => c.onclick = () => adv('card', Number(c.dataset.i)));
+  const ra = $('#revAll'); if (ra) ra.onclick = () => adv('card', -1);
+  const rb = $('#resBtn'); if (rb) rb.onclick = () => showResults(T.runId);
+  patchTrainer();
+}
+function speedWall(rv) { if (!rv || !rv.top || !rv.top.length) return ''; return `<div class="explain"><b>⚡ Fastest correct:</b> ${rv.top.map((t, i) => `${['🥇', '🥈', '🥉'][i]} <span dir="auto">${esc(t.n)}</span> (+${t.b})`).join(' · ')}</div>`; }
+async function patchTrainer() {
+  const d = T.d; if (!d) return; const s = d.state;
+  const pc = $('#pc'); if (pc) pc.textContent = d.participants.length;
+  if ($('#arena') && d.item && d.item.kind === 'question') {
+    const counts = s.phase === 'open' ? d.live : (s.reveal && s.reveal.counts) || {};
+    const sumL = paintBars($('#arena'), counts, s.phase === 'revealed' ? d.item.correct : '');
+    const total = s.phase === 'open' ? (d.liveN !== undefined ? d.liveN : sumL) : ((s.reveal && s.reveal.answered !== undefined) ? s.reveal.answered : sumL);
+    const tot = d.participants.length, p = tot ? Math.round(total * 100 / tot) : 0;
+    $('#ans').textContent = total; $('#tot').textContent = tot;
+    $('#ring').style.background = `conic-gradient(var(--acc) ${p}%, var(--bg) 0)`; $('#ringT').textContent = p + '%';
+  }
+  if ($('#miniBoard') && (T.lbv !== s.lbv || !T.b)) { try { T.b = await api('board', { runId: T.runId }); T.lbv = s.lbv; } catch (e) {} }
+  if ($('#miniBoard') && T.b) $('#miniBoard').innerHTML = T.b.teams.map(t => `<div class="mvp"><span>${t.r}. ${tchip(t.team)}</span><b>${t.score}</b></div>`).join('');
+}
+function awardsHTML() {
+  return `<div class="tgrid"><div class="card pad"><div class="eyebrow">Team awards</div><div class="h2">Give points for team activities</div><p class="muted small">Flip & Keep, best reflection answer, teach-back or any bonus. Points go straight to the team score.</p>
+    <label class="f">Team</label><div class="teams" id="awTeams">${TEAMS.map(t => `<button type="button" data-t="${esc(t.name)}" style="--c:${esc(t.color)}"><i></i>${esc(t.name)}</button>`).join('')}</div>
+    <label class="f">Quick awards</label><div class="row" id="presets">${PRESETS.map(p => `<button type="button" class="btn ghost sm" data-r="${esc(p.reason)}" data-p="${p.points}">${esc(p.reason)} · +${p.points}</button>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><div style="flex:1 1 160px"><label class="f" for="awR">Reason</label><input id="awR" maxlength="60" placeholder="e.g. Flip & Keep – card 4"></div><div style="flex:0 1 120px"><label class="f" for="awP">Points</label><input id="awP" type="number" step="10" value="100"></div></div>
+    <div style="height:12px"></div><button class="btn orange lg" id="awGo">Add award</button></div>
+    <div class="side"><div class="card pad"><div class="h2" style="font-size:15px;margin-bottom:8px">Teams</div><div id="miniBoard" class="small"></div></div><div class="card pad"><div class="h2" style="font-size:15px;margin-bottom:8px">Awards given</div><div id="awList" class="small muted">…</div></div></div></div>`;
+}
+async function bindAwards() {
+  let team = '';
+  $$('#awTeams button').forEach(b => b.onclick = () => { team = b.dataset.t; $$('#awTeams button').forEach(x => x.classList.toggle('on', x === b)); });
+  $$('#presets button').forEach(b => b.onclick = () => { $('#awR').value = b.dataset.r; $('#awP').value = b.dataset.p; });
+  $('#awGo').onclick = async () => {
+    if (!team) return toast('Choose a team'); const pts = Number($('#awP').value); if (!pts) return toast('Enter points');
+    const b = $('#awGo'); b.disabled = true;
+    try { await api('award', { token: T.auth.token, runId: T.runId, team, points: pts, reason: $('#awR').value || 'Award' }, true); toast('+' + pts + ' → ' + team); T.b = null; await loadAwards(); await patchTrainer(); }
+    catch (e) { handleErr(e); } finally { b.disabled = false; }
+  };
+  loadAwards();
+}
+async function loadAwards() { try { const r = await api('awards', { token: T.auth.token, runId: T.runId }); const el = $('#awList'); if (el) el.innerHTML = r.awards.length ? r.awards.slice().reverse().map(a => `<div class="mvp"><span>${tchip(a.team)} <span dir="auto">${esc(a.reason)}</span></span><b>+${a.points}</b></div>`).join('') : 'None yet.'; } catch (e) {} }
+async function showResults(id) {
+  Poller.stop(); T.auth = T.auth || store.get('md_trainer'); trainerTop(`<span class="chip">${esc(id)}</span>`);
+  setApp('<div class="center"><span class="spinner"></span></div>');
+  try {
+    const r = await api('results', { token: T.auth.token, runId: id });
+    setApp(`<div class="row" style="justify-content:space-between;margin-bottom:12px"><div><div class="eyebrow">Results</div><div class="h1">${esc(id)}</div></div><div class="row"><button class="btn ghost" id="op">Open session</button><button class="btn" id="bk">← All sessions</button></div></div>
+      <div class="boardgrid"><div class="card pad"><div class="h2" style="margin-bottom:10px">Teams</div>${teamBoardHTML(r)}<div style="height:14px"></div>${badgesHTML(r)}</div><div class="card pad"><div class="h2" style="margin-bottom:6px">Top players</div>${mvpHTML(r, 10)}</div></div>
+      <div class="card pad" style="margin-top:16px"><div class="h2" style="margin-bottom:8px">Question accuracy</div><div style="overflow-x:auto"><table class="res"><tr><th>Game</th><th>Question</th><th>Module</th><th class="n">Answered</th><th class="n">Correct</th></tr>${r.items.map(q => `<tr><td>${esc(q.activity)}</td><td dir="auto">${esc(q.label)}</td><td>${esc(q.round)}</td><td class="n">${q.answered}</td><td class="n">${q.answered ? Math.round(q.ok * 100 / q.answered) + '%' : '–'}</td></tr>`).join('')}</table></div></div>`);
+    $('#bk').onclick = goTrainerHome; $('#op').onclick = () => openPage(id);
+  } catch (e) { handleErr(e); goTrainerHome(); }
+}
+document.addEventListener('keydown', e => {
+  if (!T.runId || !T.d || $('.modal-bg') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  if (e.key === 'ArrowRight' || e.key === ' ') { const b = $('#main'); if (b) { e.preventDefault(); b.click(); } }
+  if (e.key === 'ArrowLeft') { const p = $('#prev'); if (p && !p.disabled) { e.preventDefault(); p.click(); } }
+});
+
+
+/* ============================ team awards page ============================ */
+async function awardsLoop(render) {
+  Poller.start(async () => {
+    const d = await api('tstate', { token: T.auth.token, runId: T.runId }); T.d = d; TEAMS = d.teams; PRESETS = d.presets; SEED_ACTS = d.activities;
+    if (!T.rendered) { T.rendered = 1; render(); }
+    const ph = $('#phase'); if (ph) ph.textContent = d.state.phase === 'ended' ? 'Ended' : d.state.activity ? 'Running: ' + ((d.activities.find(a => a.key === d.state.activity) || {}).title || '') : 'Lobby';
+    const eb = $('#endBtn'); if (eb) eb.textContent = d.state.phase === 'ended' ? 'Reopen session' : 'End game & show final standings';
+    if (T.lbv !== d.state.lbv || !T.b) { try { T.b = await api('board', { runId: T.runId }); T.lbv = d.state.lbv; } catch (e) {} }
+    if ($('#miniBoard') && T.b) $('#miniBoard').innerHTML = T.b.teams.map(t => `<div class="mvp"><span>${t.r}. ${tchip(t.team)}</span><b>${t.score}</b></div>`).join('');
+  }, 4000);
+}
+function sessionBar() {
+  return `<div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="row"><span class="chip light" id="phase">…</span><a class="btn ghost sm" href="${esc(boardUrl(T.runId))}" target="_blank" rel="noopener">Leaderboard screen</a><button class="btn ghost sm" id="home">All sessions</button></div></div>`;
+}
+function openAwards(id) {
+  T.runId = id; T.rendered = 0; T.b = null; store.set('md_run', id); trainerTop(`<span class="chip">${esc(id)}</span>`); setAcc(PAGE.color);
+  setApp('<div class="center"><span class="spinner"></span></div>');
+  awardsLoop(() => {
+    setApp(sessionBar() + awardsHTML() + `<div class="card pad" style="margin-top:16px"><div class="h2" style="margin-bottom:8px">End of the day</div><p class="muted small">Ending the game shows the final standings and badges on every phone.</p><div class="row"><button class="btn orange" id="endBtn">End game & show final standings</button><button class="btn ghost" id="resBtn">Full results</button></div></div>`);
+    $('#home').onclick = goTrainerHome;
+    $('#endBtn').onclick = async () => { const ended = T.d && T.d.state.phase === 'ended'; try { await api('advance', { token: T.auth.token, runId: T.runId, op: ended ? 'reopen' : 'end' }, true); toast(ended ? 'Session reopened' : 'Game ended'); Poller.now(); } catch (e) { handleErr(e); } };
+    $('#resBtn').onclick = () => showResults(T.runId);
+    bindAwards();
+  });
+}
+
+/* ============================ flip & win page ============================ */
+function openFlip(id) {
+  T.runId = id; T.rendered = 0; T.b = null; store.set('md_run', id); trainerTop(`<span class="chip">${esc(id)}</span>`); setAcc(PAGE.color);
+  const key = 'md_flip_' + id, used = () => store.get(key) || {};
+  setApp('<div class="center"><span class="spinner"></span></div>');
+  const MI = { Diabetes: '🩸', Hypertension: '❤️', Respiratory: '🫁' };
+  const grid = () => `<div class="flipgrid">${SEED.flip.map(c => `<button type="button" class="fcard ${used()[c.n] ? 'used' : ''}" data-n="${c.n}"><span class="mi">${MI[c.module] || '🃏'}</span><b>${c.n}</b><span>${used()[c.n] ? esc(used()[c.n]) : esc(c.module)}</span></button>`).join('')}</div>`;
+  awardsLoop(() => {
+    setApp(sessionBar() + `<div class="tgrid"><div class="card pad"><div class="eyebrow">Flip & Keep</div><div class="h2" style="margin-bottom:6px">Pick a card number</div><p class="muted small">💬 Objection · 📞 Follow-up call · 🔄 Refill & care · 🤝 Win back trust. The team answers in 60 seconds; another team may steal a weak answer.</p><div class="explain" style="margin:0 0 12px"><b>Score with the 5-point answer frame:</b> ① purpose of the device · ② 2–3 relevant features · ③ benefit for THIS customer · ④ who it suits / the need · ⑤ one use or safety point + next step.
+Full = 4–5 points covered · Partial = 2–3 · Steal = the other team adds what is missing.</div><div id="fg">${grid()}</div></div>
+      <div class="side"><div class="card pad"><div class="h2" style="font-size:15px;margin-bottom:8px">Teams</div><div id="miniBoard" class="small"></div></div><div class="card pad small muted">Full answer = 300 · Partial = 150 · Steal = 100. Points go to the team score.</div></div></div>`);
+    $('#home').onclick = goTrainerHome;
+    const bindGrid = () => $$('.fcard').forEach(b => b.onclick = () => openCard(SEED.flip.find(c => c.n === Number(b.dataset.n))));
+    bindGrid();
+    const FTASK = { 'Objection': 'Respond to the objection – no pressure, show the value, agree the next step.', 'Win back trust': 'Win back the customer\'s trust – empathy first, then fix it and promise a follow-up.' };
+    function openCard(c) {
+      let team = '', tmr = null;
+      SFX.play('flip');
+      const m = modal(`<div class="flip3d" id="f3"><div class="inner"><div class="face back">${c.n}</div><div class="face front">
+          <div class="row" style="justify-content:space-between"><span class="pill">${esc(c.type)}</span><span class="small muted">Card ${c.n} · ${esc(c.module)}</span></div>
+          ${c.persona ? custHTML(c.persona, c.line, '', true) : ''}
+          <div class="flipped" dir="auto">${esc(c.persona && /[\u0600-\u06FF]/.test(c.text) ? (FTASK[c.type.replace(/^\S+\s/, '')] || c.text) : c.text)}</div></div></div></div>
+        <div class="ftimer">${timerHTML('flip')}<button class="btn acc" id="tGo">⏱ Start 60 s</button><span class="small muted">The team answers with the 5-point frame.</span></div>
+        <details class="explain"><summary><b>Model answer</b></summary><div dir="auto" style="margin-top:6px">${esc(c.answer)}</div><div class="small muted" style="margin-top:6px">Score on: ${esc(c.hint)}</div></details>
+        <label class="f">Team</label><div class="teams" id="ft">${TEAMS.map(t => `<button type="button" data-t="${esc(t.name)}" style="--c:${esc(t.color)}"><i></i>${esc(t.name)}</button>`).join('')}</div>
+        <div class="row" style="margin-top:12px"><button class="btn orange sm" data-p="300" data-r="full">Full · +300</button><button class="btn acc sm" data-p="150" data-r="partial">Partial · +150</button><button class="btn sm" data-p="100" data-r="steal">Steal · +100</button><button class="btn ghost sm" data-close>Close</button></div>`);
+      m.querySelector('.modal').style.maxWidth = '720px';
+      setTimeout(() => { const f = $('#f3', m); if (f) f.classList.add('on'); }, 60);
+      if (c.persona && store.get('md_autovoice') !== 0) setTimeout(() => { const b = $('.vbtn', m); VOICE.play(vid(c.persona, c.line), c.line, c.persona, b); }, 900);
+      $('#tGo', m).onclick = () => { QTIME.flip = 60; clearInterval(qtT); runTimer('flip', Date.now(), true); SFX.play('pop'); };
+      m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) { clearInterval(qtT); VOICE.stop(); } });
+      $$('#ft button', m).forEach(b => b.onclick = () => { team = b.dataset.t; $$('#ft button', m).forEach(x => x.classList.toggle('on', x === b)); });
+      $$('[data-p]', m).forEach(b => b.onclick = async () => {
+        if (!team) return toast('Choose a team');
+        b.disabled = true;
+        try {
+          await api('award', { token: T.auth.token, runId: T.runId, team, points: Number(b.dataset.p), reason: 'Flip & Keep – card ' + c.n + ' (' + b.dataset.r + ')' }, true);
+          const u = used(); u[c.n] = team + ' +' + b.dataset.p; store.set(key, u); toast('+' + b.dataset.p + ' → ' + team); SFX.play(b.dataset.r === 'steal' ? 'steal' : 'correct'); if (b.dataset.r === 'full') confetti(50);
+          $('#fg').innerHTML = grid(); bindGrid(); T.b = null; Poller.now();
+          if (b.dataset.r !== 'steal') { clearInterval(qtT); VOICE.stop(); m.remove(); }
+        } catch (e) { handleErr(e); } finally { b.disabled = false; }
+      });
+    }
+  });
+}
+
+/* ============================ projector board ============================ */
+function boardStart(id) {
+  id = id.toUpperCase(); setTop(`<span class="chip">${esc(id)}</span>`); setAcc('#F8991D');
+  setApp(`<div class="row" style="justify-content:space-between;margin-bottom:14px"><div><div class="eyebrow">Live leaderboard</div><div class="h1">Team standings</div></div><div class="row" style="gap:12px"><div><div class="small muted">Join link in the Zoom chat · code</div><div class="code" style="font-size:26px;text-align:start">${esc(id)}</div></div></div></div>
+    <div class="boardgrid"><div class="card pad" id="tb"><span class="spinner"></span></div><div class="side"><div class="card pad"><div class="h2" style="margin-bottom:8px">MVPs</div><div id="mv"></div></div><div class="card pad"><div class="h2" style="margin-bottom:8px">Badges</div><div id="bd"></div></div></div></div>`);
+  let lbv = '';
+  Poller.start(async () => {
+    const r = await api('board', { runId: id, lbv }); if (r.same) return; lbv = r.lbv;
+    $('#tb').innerHTML = teamBoardHTML(r); $('#mv').innerHTML = mvpHTML(r, 5); $('#bd').innerHTML = badgesHTML(r);
+  }, CONFIG.POLL.board);
+}
+
+/* ============================ boot ============================ */
+async function boot() {
+  const mw = $('#muteWrap'); if (mw) mw.innerHTML = muteBtn();
+  if (CONFIG.LOGO) { const l = $('#logo'); l.onload = () => l.hidden = false; l.src = CONFIG.LOGO; }
+  try { const c = await api('config'); TEAMS = c.teams; PRESETS = c.presets; SEED_ACTS = c.activities; if (c.title) $('#brandT').textContent = c.title; if (c.org && !DEMO) $('#brandS').textContent = c.org; }
+  catch (e) { setApp('<div class="center"><div class="card pad hero"><div class="h2">Cannot reach the game server</div><p class="muted">Check CONFIG.API_URL and the Apps Script deployment, then reload.</p></div></div>'); return; }
+  $('#brandT').textContent = PAGE.title; document.title = PAGE.title;
+  const run = params.get('run');
+  if (PAGE.mode === 'board') return run ? boardStart(run) : goLanding('join');
+  if (PAGE.mode === 'activity' && run) return learnerStart(run);
+  const t = store.get('md_trainer');
+  if (t && t.token && Date.now() - (t.at || 0) < 6 * 3600 * 1000) { T.auth = t; const r = run || store.get('md_run'); return r ? openPage(r) : goTrainerHome(); }
+  goLanding();
+}
+boot();
+}
+</script>
+</body>
+</html>

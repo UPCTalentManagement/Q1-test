@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Certificates & Badges</title>
+<script>
+/* CONFIG — same Apps Script URL as the game pages. Empty = demo (reads the demo session in this browser). */
+const CONFIG = { API_URL: '', LOGO: 'img/logo.webp', EVENT: 'Medical Devices Game Day', EVENT_AR: 'اليوم التدريبي للأجهزة الطبية', TERM: 'Q1 2027', SIGN1: 'Trainer', SIGN2: 'Talent Management Department' };
+</script>
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@500;600;700&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE formal recognition · IDEA an official UP certificate · PICTURE medallion + brand ribbon · COLOUR navy ink, logo gradient ribbon · TYPE Poppins + IBM Plex Arabic · LAYOUT A4 landscape */
+:root{--navy:#223974;--blue:#188CCD;--teal:#00A99B;--orange:#F8991D;--ink:#1b2b55;--muted:#5f6f92;--line:#dfe5f1;--bg:#eef2f8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font-family:Poppins,"IBM Plex Sans Arabic",sans-serif;background:var(--bg);color:var(--ink)}
+.bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:12px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 12px rgba(34,57,116,.06)}
+.bar img{height:36px}.bar h1{font-size:18px;margin:0;padding-inline-start:12px;border-inline-start:1px solid var(--line);color:var(--navy)}
+.sp{flex:1}
+input,select{font:inherit;font-size:15px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;min-height:42px}
+.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 16px;min-height:42px;background:var(--navy);color:#fff;cursor:pointer}
+.btn.o{background:var(--orange);color:#1d1200}.btn.g{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(24,140,205,.4);outline-offset:2px}
+.panel{max-width:1100px;margin:18px auto;padding:0 16px}
+.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.box h2{margin:0 0 10px;font-size:16px;color:var(--navy)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row label{display:grid;gap:4px;font-size:12.5px;color:var(--muted);font-weight:600}
+.medals{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+.medals figure{margin:0;text-align:center;font-size:13px;font-weight:700;color:var(--navy)}
+.medals figcaption span{display:block;font-weight:500;color:var(--muted);font-family:"IBM Plex Sans Arabic",sans-serif}
+.note{font-size:13px;color:var(--muted)}
+.demo{background:#fff6e6;border:1px solid #f6d49a;color:#7a4a00;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px}
+.certs{display:grid;gap:22px;justify-items:center;padding-bottom:60px}
+.cert{position:relative;width:min(1050px,100%);aspect-ratio:297/210;background:#fff;box-shadow:0 18px 50px rgba(34,57,116,.16);overflow:hidden;container-type:inline-size}
+.cert .rib{position:absolute;inset-block:0;inset-inline-start:0;width:3.2cqw;background:linear-gradient(180deg,#00A99B 0%,#22c3e6 45%,#188CCD 60%,#F8991D 100%)}
+.cert .frame{position:absolute;inset:2.4cqw 2.4cqw 2.4cqw 5.4cqw;border:.25cqw solid #e3e9f4;border-radius:1.2cqw}
+.cert .frame::after{content:"";position:absolute;inset:.8cqw;border:.12cqw solid #eef2f8;border-radius:.8cqw}
+.cert .glow{position:absolute;width:48cqw;height:48cqw;right:-14cqw;top:-18cqw;border-radius:50%;background:radial-gradient(circle,rgba(24,140,205,.10),transparent 65%)}
+.cert .glow2{position:absolute;width:40cqw;height:40cqw;left:2cqw;bottom:-22cqw;border-radius:50%;background:radial-gradient(circle,rgba(248,153,29,.10),transparent 65%)}
+.cert .in{position:absolute;inset:5cqw 6cqw 4.4cqw 9cqw;display:grid;grid-template-columns:minmax(0,1fr) 22cqw;gap:3cqw}
+.cert .head{display:flex;justify-content:space-between;align-items:center}
+.cert .head img{height:5.6cqw}
+.cert .dept{text-align:end;font-size:1.25cqw;color:var(--muted);line-height:1.4}
+.cert .dept b{display:block;color:var(--navy);font-size:1.35cqw}
+.cert .t1{margin-top:3.2cqw;font-size:4.2cqw;font-weight:800;color:var(--navy);line-height:1.05;letter-spacing:-.02em}
+.cert .t1 span{display:block;font-family:"IBM Plex Sans Arabic",sans-serif;font-size:2.4cqw;font-weight:700;color:var(--blue);margin-top:.6cqw}
+.cert .to{margin-top:2.4cqw;font-size:1.45cqw;color:var(--muted)}
+.cert .name{font-size:4.6cqw;font-weight:800;color:var(--ink);margin-top:.6cqw;line-height:1.1;border-bottom:.2cqw solid var(--orange);padding-bottom:.8cqw;display:inline-block;max-width:100%}
+.cert .why{margin-top:1.8cqw;font-size:1.6cqw;line-height:1.55;color:var(--ink);max-width:56cqw}
+.cert .why b{color:var(--navy)}
+.cert .why .ar{display:block;text-align:left;font-family:"IBM Plex Sans Arabic",sans-serif;color:var(--muted);font-size:1.5cqw;margin-top:.4cqw}
+.cert .foot{position:absolute;left:9cqw;right:6cqw;bottom:4.4cqw;display:grid;grid-template-columns:1fr 1fr 1fr;gap:3cqw;align-items:end;font-size:1.2cqw;color:var(--muted)}
+.cert .sig{border-top:.12cqw solid #c9d3e6;padding-top:.6cqw;text-align:center}
+.cert .sig b{display:block;color:var(--navy);font-size:1.3cqw}
+.cert .side{display:grid;align-content:center;justify-items:center;text-align:center;gap:1cqw;padding-bottom:6cqw}
+.cert .side svg{width:19cqw;height:auto}
+.cert .side .bl{font-weight:800;color:var(--navy);font-size:1.8cqw}
+.cert .side .ba{font-family:"IBM Plex Sans Arabic",sans-serif;color:var(--muted);font-size:1.4cqw}
+.cert .serial{position:absolute;right:3.4cqw;bottom:1.1cqw;font-size:.9cqw;color:#a9b4cc}
+@media print{
+  @page{size:A4 landscape;margin:0}
+  body{background:#fff}.bar,.panel>.box,.demo,.noprint{display:none!important}
+  .panel{max-width:none;margin:0;padding:0}.certs{gap:0;padding:0}
+  .cert{width:297mm;height:210mm;aspect-ratio:auto;box-shadow:none;page-break-after:always;break-after:page}
+}
+</style>
+</head>
+<body>
+<div class="bar"><img id="logo" alt="" hidden><h1>Certificates & Badges</h1><div class="sp"></div>
+  <form id="f" class="row"><input id="code" placeholder="Session code e.g. MD-001" aria-label="Session code"><button class="btn">Load winners</button></form>
+  <button class="btn o" id="print">🖨 Print / Save as PDF</button></div>
+<div class="panel">
+  <div id="demo"></div>
+  <div class="box"><h2>Recognition badges</h2><div class="medals" id="medals"></div><p class="note" style="text-align:center">The same medallions appear on the leaderboard and on each certificate.</p></div>
+  <div class="box"><h2>Add a certificate manually</h2><form id="m" class="row"><label>Name<input id="mn" required placeholder="Full name" dir="auto"></label><label>Recognition<select id="mk"></select></label><label>Team (optional)<input id="mt" placeholder="e.g. Falcons"></label><button class="btn g">Add</button></form></div>
+  <div class="certs" id="certs"></div>
+</div>
+<script>
+/* ==================================================================
+   GAME ENGINE — shared by the Apps Script backend (Code.gs) and the
+   in-browser demo. All game rules live here; storage comes from DB.
+   ================================================================== */
+function makeEngine(DB) {
+  var SPEED = [50, 30, 20], STREAK_BONUS = 20, BASE = 100;
+  // No speed bonus where we reward reasoning over speed (asking and recommending).
+  var NOSPEED = { detective: 1, duel: 1 };
+  // A question whose correct answer has more than one letter (e.g. 'AC') is multi-select: the player must pick exactly that set.
+  function isMulti(it) { return String(it.correct || '').length > 1; }
+  function letters(ch) { return String(ch || '').split(''); }
+
+  function now() { return Date.now(); }
+  function code(n) { var c = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', s = ''; for (var i = 0; i < n; i++) s += c.charAt(Math.floor(Math.random() * c.length)); return s; }
+  function fail(m) { throw new Error(m); }
+  function acts() { return DB.activities(); }
+  function itemsOf(a) { return DB.items().filter(function (x) { return x.activity === a; }).sort(function (x, y) { return x.order - y.order; }); }
+  function itemById(id) { var all = DB.items(); for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i]; return null; }
+  function needTrainer(p) { var u = DB.getToken(p.token); if (!u) fail('AUTH'); var i = String(u).lastIndexOf('|'); return i < 0 ? { name: u, code: 'MD', admin: true } : { name: u.slice(0, i), code: u.slice(i + 1), admin: u.slice(i + 1) === 'ADMIN' }; }
+  // Each session keeps its own list of teams (4, 5 or 6 of the Teams tab).
+  function runTeams(s) { var all = DB.teams(), n = Number(s && s.nTeams) || all.length; return all.slice(0, Math.max(2, Math.min(all.length, n))); }
+  function own(p) { var tr = needTrainer(p), s = DB.getState(String(p.runId || '').toUpperCase()); if (!canSee(tr, s)) fail('This session belongs to another trainer'); return tr; }
+  function canSee(tr, s) { return tr.admin || !s || !s.owner || s.owner === tr.code; }
+  function getState(runId) { var s = DB.getState(String(runId || '').toUpperCase()); if (!s) fail('Session not found'); return s; }
+  function bump(s) { s.v = (s.v || 0) + 1; return s; }
+
+  function pub(it, phase, shown) {
+    if (!it) return null;
+    var o = { id: it.id, activity: it.activity, kind: it.kind, round: it.round, title: it.title, customer: it.customer, reply: it.reply,
+      stem: it.stem, screen: it.screen, opts: it.opts, diff: it.diff, badge: it.badge, tip: it.tip, multi: isMulti(it), persona: it.persona || '' };
+    if (it.kind === 'reflect') o.cards = it.cards.map(function (c, i) { return { q: c.q, hl: c.hl, p: c.p || '', need: (shown === 'all' || (shown || []).indexOf(i) >= 0) ? c.need : '' }; });
+    if (phase === 'revealed') { o.correct = it.correct; o.explanation = it.explanation; o.fab = it.fab; o.refer = it.refer; }
+    return o;
+  }
+
+  function teamBoard(runId) {
+    var players = DB.getPlayers(runId), awards = DB.getAwards(runId), teams = runTeams(DB.getState(runId));
+    var rows = teams.map(function (t) {
+      var mem = players.filter(function (p) { return p.team === t.name; });
+      var active = mem.filter(function (p) { return p.answered > 0; });
+      var sum = active.reduce(function (a, p) { return a + p.points; }, 0);
+      var avg = active.length ? Math.round(sum / active.length) : 0;
+      var aw = awards.filter(function (a) { return a.team === t.name; }).reduce(function (a, x) { return a + Number(x.points || 0); }, 0);
+      return { team: t.name, color: t.color, avg: avg, awards: aw, score: avg + aw, members: mem.length };
+    }).sort(function (a, b) { return b.score - a.score; });
+    rows.forEach(function (r, i) { r.r = i + 1; });
+    var ind = players.slice().sort(function (a, b) { return b.points - a.points || a.joined - b.joined; })
+      .map(function (p, i) { return { k: p.pid, n: p.name, team: p.team, p: p.points, s: p.streak, r: i + 1 }; });
+    function top(key) { var best = null; players.forEach(function (p) { if ((p[key] || 0) > 0 && (!best || p[key] > best[key] || (p[key] === best[key] && p.points > best.points))) best = p; }); return best ? { n: best.name, team: best.team, v: best[key] } : null; }
+    return { teams: rows, players: ind, badges: { asker: top('asker'), screen: top('screen'), safety: top('safety') } };
+  }
+
+  function outline(s) {
+    return itemsOf(s.activity).map(function (it) { return { id: it.id, label: it.title, kind: it.kind, round: it.round, done: !!(s.done || {})[it.id] }; });
+  }
+
+  function goTo(s, idx) {
+    var list = itemsOf(s.activity);
+    if (!list.length) fail('No items in this activity');
+    idx = Math.max(0, Math.min(list.length - 1, idx));
+    var it = list[idx];
+    s.idx = idx; s.itemId = it.id; s.shown = []; s.reveal = null;
+    if (it.kind === 'question') {
+      if ((s.done || {})[it.id]) { s.phase = 'revealed'; s.reveal = DB.getReveal(s.runId, it.id); }
+      else { s.phase = 'open'; s.openedAt = now(); }
+    } else s.phase = 'reflection';
+    return bump(s);
+  }
+
+  function reveal(s) {
+    var it = itemById(s.itemId); if (!it || it.kind !== 'question') return s;
+    var ans = DB.getAnswers(s.runId, it.id), players = DB.getPlayers(s.runId), byId = {};
+    players.forEach(function (p) { byId[p.pid] = p; });
+    var counts = {}; Object.keys(it.opts).forEach(function (k) { counts[k] = 0; });
+    var ok = ans.filter(function (a) { letters(a.choice).forEach(function (k) { counts[k] = (counts[k] || 0) + 1; }); return a.choice === it.correct; }).sort(function (a, b) { return a.ts - b.ts; });
+    var pts = {}, top = [];
+    ans.forEach(function (a) {
+      var p = byId[a.pid]; if (!p) return;
+      p.answered = (p.answered || 0) + 1;
+      if (a.choice === it.correct) {
+        var rank = ok.indexOf(a), base = BASE * (it.diff || 1), sp = !NOSPEED[it.activity] && rank >= 0 && rank < 3 ? SPEED[rank] : 0;
+        p.streak = (p.streak || 0) + 1;
+        var sb = p.streak >= 2 ? STREAK_BONUS : 0;
+        p.points = (p.points || 0) + base + sp + sb; p.correct = (p.correct || 0) + 1;
+        if (it.badge) p[it.badge] = (p[it.badge] || 0) + 1;
+        pts[p.pid] = [base, sp, sb, p.streak];
+        if (sp) top.push({ n: p.name, team: p.team, s: Math.max(0, Math.round((a.ts - (s.openedAt || a.ts)) / 100) / 10), b: sp });
+      } else { p.streak = 0; pts[p.pid] = [0, 0, 0, 0]; }
+    });
+    DB.setPlayers(s.runId, players);
+    var rv = { correct: it.correct, counts: counts, top: top, pts: pts, answered: ans.length, okN: ok.length, multi: isMulti(it) };
+    DB.saveReveal(s.runId, it.id, rv);
+    s.reveal = rv; s.phase = 'revealed'; s.done = s.done || {}; s.done[it.id] = 1; s.lbv = (s.lbv || 0) + 1;
+    return bump(s);
+  }
+
+  var A = {
+    config: function () { return { title: DB.config().title, org: DB.config().org, teams: DB.teams(), activities: acts(), presets: DB.presets() }; },
+    login: function (p) { var m = DB.auth(String(p.username || '').trim(), String(p.password || '')); if (!m) fail('Wrong username or password'); if (typeof m === 'string') m = { name: m, code: 'MD' }; var t = code(24); DB.setToken(t, m.name + '|' + m.code); return { token: t, name: m.name, code: m.code }; },
+    runs: function (p) { var tr = needTrainer(p); return { runs: DB.listRuns().map(function (r) { var s = DB.getState(r.runId) || {}; return { runId: r.runId, created: r.created, phase: s.phase, activity: s.activity, owner: s.owner || '', nTeams: runTeams(s).length, participants: DB.getPlayers(r.runId).length }; }).filter(function (r) { return tr.admin || !r.owner || r.owner === tr.code; }).reverse() }; },
+    createRun: function (p) {
+      var tr = needTrainer(p), pre = String(tr.code || 'MD').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'MD';
+      var nT = Math.max(2, Math.min(DB.teams().length, Number(p.nTeams) || DB.teams().length));
+      return DB.lock(function () {
+        var mine = DB.listRuns().filter(function (r) { return r.runId.indexOf(pre + '-') === 0; }).length, id;
+        do { mine++; id = pre + '-' + ('00' + mine).slice(-3); } while (DB.getState(id));
+        DB.addRun({ runId: id, created: now() });
+        DB.setState(id, { runId: id, v: 1, lbv: 0, phase: 'lobby', activity: '', idx: -1, itemId: '', shown: [], done: {}, reveal: null, owner: pre, trainer: tr.name, nTeams: nT });
+        return { runId: id };
+      });
+    },
+    join: function (p) {
+      var s = getState(p.runId), name = String(p.name || '').trim().slice(0, 40), team = String(p.team || '');
+      if (!name) fail('Please enter your name');
+      if (!runTeams(s).some(function (t) { return t.name === team; })) fail('Please choose your team');
+      return DB.lock(function () {
+        var ps = DB.getPlayers(s.runId);
+        var me = p.pid ? ps.filter(function (x) { return x.pid === p.pid; })[0] : null;
+        if (me) { me.name = name; me.team = team; DB.setPlayers(s.runId, ps); }
+        else { me = { pid: code(10), name: name, team: team, emp: String(p.emp || ''), joined: now(), points: 0, streak: 0, correct: 0, answered: 0, asker: 0, screen: 0, safety: 0 }; DB.addPlayer(s.runId, me); }
+        return { pid: me.pid, name: me.name, team: me.team };
+      });
+    },
+    state: function (p) {
+      var s = getState(p.runId);
+      if (p.v && Number(p.v) === s.v) return { same: true, lbv: s.lbv };
+      var it = itemById(s.itemId), act = acts().filter(function (a) { return a.key === s.activity; })[0] || null;
+      var list = s.activity ? itemsOf(s.activity) : [];
+      var mine = null;
+      if (p.pid && it && it.kind === 'question') { var a = DB.getAnswers(s.runId, it.id).filter(function (x) { return x.pid === p.pid; })[0]; if (a) mine = a.choice; }
+      var st = { v: s.v, lbv: s.lbv, phase: s.phase, activity: s.activity, idx: s.idx, itemId: s.itemId, shown: s.shown, openedAt: s.openedAt, nTeams: runTeams(s).length, trainer: s.trainer || '' };
+      if (s.phase === 'revealed') st.reveal = s.reveal;
+      var qn = 0; for (var i = 0; i <= s.idx && i < list.length; i++) if (list[i].kind === 'question') qn++;
+      return { state: st, item: pub(it, s.phase, s.shown), act: act, total: list.filter(function (x) { return x.kind === 'question'; }).length, qn: qn, mine: mine };
+    },
+    answer: function (p) {
+      var s = getState(p.runId);
+      if (s.phase !== 'open' || s.itemId !== p.itemId) fail('Voting is closed');
+      var it = itemById(p.itemId); if (!it) fail('Invalid choice');
+      if (isMulti(it)) { var ls = letters(p.choice); if (!ls.length || ls.some(function (k) { return !it.opts[k]; }) || ls.slice().sort().join('') !== p.choice || ls.length !== Object.keys(ls.reduce(function (o, k) { o[k] = 1; return o; }, {})).length) fail('Invalid choice'); }
+      else if (!it.opts[p.choice]) fail('Invalid choice');
+      return DB.lock(function () {
+        if (!DB.getPlayers(s.runId).some(function (x) { return x.pid === p.pid; })) fail('NOJOIN');
+        if (!DB.markAnswer(s.runId, it.id, p.pid)) fail('Already answered');
+        DB.addAnswer({ runId: s.runId, itemId: it.id, pid: p.pid, choice: p.choice, ts: now() });
+        return { choice: p.choice };
+      });
+    },
+    tstate: function (p) {
+      own(p);
+      var s = getState(p.runId), it = itemById(s.itemId), live = {};
+      var liveN = 0;
+      if (it && it.kind === 'question') { Object.keys(it.opts).forEach(function (k) { live[k] = 0; }); DB.getAnswers(s.runId, it.id).forEach(function (a) { liveN++; letters(a.choice).forEach(function (k) { live[k] = (live[k] || 0) + 1; }); }); }
+      var ps = DB.getPlayers(s.runId);
+      return { state: s, item: it ? pub(it, 'revealed', 'all') : null, outline: s.activity ? outline(s) : [], live: live, liveN: liveN,
+        participants: ps.map(function (x) { return { n: x.name, team: x.team }; }), activities: acts(), teams: runTeams(s), presets: DB.presets() };
+    },
+    advance: function (p) {
+      own(p);
+      return DB.lock(function () {
+        var s = getState(p.runId), op = p.op;
+        if (op === 'activity') { if (s.phase === 'open') reveal(s); s.activity = p.to; s.done = s.done || {}; goTo(s, 0); }
+        else if (op === 'goto') { if (s.phase === 'open') reveal(s); goTo(s, Number(p.to)); }
+        else if (op === 'reveal') { if (s.phase === 'open') reveal(s); }
+        else if (op === 'card') { s.shown = Number(p.to) < 0 ? 'all' : (s.shown === 'all' ? 'all' : (s.shown || []).concat([Number(p.to)])); bump(s); }
+        else if (op === 'end') { if (s.phase === 'open') reveal(s); s.phase = 'ended'; bump(s); }
+        else if (op === 'reopen') { s.phase = s.activity ? 'reflection' : 'lobby'; if (s.activity) goTo(s, s.idx); else bump(s); }
+        else if (op === 'lobby') { if (s.phase === 'open') reveal(s); s.phase = 'lobby'; s.activity = ''; s.itemId = ''; s.idx = -1; bump(s); }
+        DB.setState(s.runId, s);
+        return { v: s.v };
+      });
+    },
+    award: function (p) {
+      own(p);
+      var s = getState(p.runId);
+      if (!runTeams(DB.getState(p.runId)).some(function (t) { return t.name === p.team; })) fail('Unknown team');
+      return DB.lock(function () {
+        DB.addAward({ runId: s.runId, team: p.team, points: Number(p.points) || 0, reason: String(p.reason || '').slice(0, 60), ts: now() });
+        s = getState(p.runId); s.lbv = (s.lbv || 0) + 1; bump(s); DB.setState(s.runId, s);
+        return { lbv: s.lbv };
+      });
+    },
+    awards: function (p) { own(p); return { awards: DB.getAwards(String(p.runId).toUpperCase()) }; },
+    board: function (p) {
+      var s = getState(p.runId);
+      if (p.lbv !== undefined && p.lbv !== '' && Number(p.lbv) === s.lbv) return { same: true };
+      var b = teamBoard(s.runId); b.lbv = s.lbv; b.phase = s.phase; b.activity = s.activity;
+      var played = {}; DB.items().forEach(function (it) { if ((s.done || {})[it.id]) played[it.activity] = 1; }); b.played = Object.keys(played);
+      var aw = DB.getAwards(s.runId); b.recent = aw.slice(-4).reverse().map(function (a) { return { team: a.team, reason: a.reason, points: a.points }; });
+      b.sprint = aw.some(function (a) { return /sprint/i.test(a.reason); }); b.flip = aw.some(function (a) { return /flip/i.test(a.reason); });
+      return b;
+    },
+    results: function (p) {
+      own(p);
+      var s = getState(p.runId), b = teamBoard(s.runId);
+      var items = DB.items().filter(function (it) { return it.kind === 'question' && (s.done || {})[it.id]; }).map(function (it) {
+        var rv = DB.getReveal(s.runId, it.id) || { counts: {}, answered: 0 };
+        var c = rv.okN !== undefined ? rv.okN : (rv.counts[it.correct] || 0);
+        return { activity: it.activity, label: it.title, round: it.round, correct: it.correct, counts: rv.counts, answered: rv.answered || 0, ok: c };
+      });
+      b.items = items; b.awards = DB.getAwards(s.runId); return b;
+    }
+  };
+
+  return {
+    handle: function (p) {
+      var fn = A[p.action]; if (!fn) fail('Unknown action');
+      return fn(p);
+    }
+  };
+}
+
+/* Recognition medallions (SVG) – United Pharmacy palette */
+const BADGE_DEF = {
+  champion: { c1: '#FFC94A', c2: '#F8991D', label: 'Champion Team', ar: 'الفريق البطل',
+    icon: '<path d="M-14-16h28v8a14 14 0 0 1-28 0z" fill="#fff"/><path d="M-14-12h-7a7 7 0 0 0 7 10M14-12h7a7 7 0 0 1-7 10" stroke="#fff" stroke-width="3.5" fill="none"/><rect x="-3" y="6" width="6" height="7" fill="#fff"/><rect x="-10" y="13" width="20" height="5" rx="2" fill="#fff"/>' },
+  mvp: { c1: '#5CC3F0', c2: '#188CCD', label: 'MVP', ar: 'اللاعب الأعلى نقاطاً',
+    icon: '<path d="M0-19l5.6 11.6 12.7 1.8-9.2 9 2.2 12.7L0 10.1l-11.3 6 2.2-12.7-9.2-9 12.7-1.8z" fill="#fff"/>' },
+  asker: { c1: '#3ED2C3', c2: '#00A99B', label: 'Sharp Asker', ar: 'السائل الذكي',
+    icon: '<circle cx="-4" cy="-4" r="11" stroke="#fff" stroke-width="4.5" fill="none"/><path d="M4 4l11 11" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M-8-6a5 5 0 0 1 5-4" stroke="#fff" stroke-width="2.5" stroke-linecap="round" fill="none"/>' },
+  screen: { c1: '#4FA9F0', c2: '#223974', label: 'Screen Master', ar: 'خبير القراءات',
+    icon: '<rect x="-17" y="-14" width="34" height="24" rx="5" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M2-11l-9 11h7l-3 9 9-12h-7z" fill="#F8991D"/><rect x="-6" y="13" width="12" height="4" rx="2" fill="#fff"/>' },
+  safety: { c1: '#4CC98E', c2: '#1E9E6A', label: 'Safety Hero', ar: 'بطل السلامة',
+    icon: '<path d="M0-19l16 6v9c0 11-7 19-16 23C-9 15-16 7-16-4v-9z" fill="#fff"/><path d="M-7 1l5 5 9-11" stroke="#1E9E6A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' }
+};
+function badgeSVG(kind, size) {
+  const b = BADGE_DEF[kind] || BADGE_DEF.mvp, id = 'g' + kind + Math.random().toString(36).slice(2, 7);
+  return `<svg viewBox="-60 -60 120 140" width="${size}" height="${Math.round(size * 140 / 120)}" role="img" aria-label="${b.label}">
+  <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b.c1}"/><stop offset="1" stop-color="${b.c2}"/></linearGradient></defs>
+  <path d="M-30 30l-14 46 16-8 10 14 12-44z" fill="${b.c2}"/><path d="M30 30l14 46-16-8-10 14-12-44z" fill="${b.c2}"/>
+  <path d="M-30 30l-14 46 16-8 10 14 12-44z" fill="#000" opacity=".15"/>
+  ${Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2; return `<circle cx="${(52 * Math.cos(a)).toFixed(1)}" cy="${(52 * Math.sin(a)).toFixed(1)}" r="8" fill="url(#${id})"/>`; }).join('')}
+  <circle r="52" fill="url(#${id})"/><circle r="42" fill="#fff" opacity=".95"/><circle r="36" fill="#223974"/>
+  <circle r="36" fill="none" stroke="url(#${id})" stroke-width="2.5"/>
+  <g transform="scale(1.05)">${b.icon}</g></svg>`;
+}
+
+const SEED = {"teams": [{"name": "Falcons", "color": "#E8532F"}, {"name": "Oasis", "color": "#188CCD"}, {"name": "Pearls", "color": "#00A99B"}, {"name": "Palms", "color": "#F8991D"}, {"name": "Horizon", "color": "#1E9E6A"}, {"name": "Comets", "color": "#38C6F4"}], "activities": [{"key": "radar", "title": "Device Radar", "sub": "Stage 1 · REVIEW – the key features of every device", "color": "#223974", "stage": "REVIEW"}, {"key": "detective", "title": "Counter Detective", "sub": "Stage 2 · DISCOVER – ask the right question before you recommend", "color": "#188CCD", "stage": "DISCOVER"}, {"key": "duel", "title": "Best Match", "sub": "Stage 3 · RECOMMEND – one customer, the best device (or refer)", "color": "#F8991D", "stage": "RECOMMEND"}], "presets": [{"reason": "Flip & Keep – full answer", "points": 300}, {"reason": "Flip & Keep – partial", "points": 150}, {"reason": "Flip & Keep – steal", "points": 100}, {"reason": "Best reflection answer", "points": 50}, {"reason": "Teach-back bonus", "points": 100}], "items": [{"activity": "radar", "kind": "question", "round": "Diabetes", "title": "Talking meter", "customer": "", "reply": "", "stem": "أيّ جهاز سكر ينطق النتيجة بصوت مسموع ويكررها؟", "screen": {}, "opts": {"A": {"t": "Accu-Chek Instant", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/a/c/accu-chek_instant_glucometer.png"}, "B": {"t": "EASYMAX Voice", "img": "easymax-voice.webp"}, "C": {"t": "OneTouch Select Plus Flex", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/o/n/one_touch_select_plus_flex_blood_glucose_monitoring_device.webp"}}, "correct": "B", "diff": 1, "explanation": "EASYMAX Voice: voice guidance, spoken result and test-result repeating.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-01", "order": 1}, {"activity": "radar", "kind": "question", "round": "Diabetes", "title": "One piece for 14 days", "customer": "", "reply": "", "stem": "أيّ جهاز CGM يجمع الحساس والمرسل في قطعة واحدة لمدة 14 يومًا ودون شحن؟", "screen": {}, "opts": {"A": {"t": "HiPPO H1", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/215412.jpg"}, "B": {"t": "TouchCare Nano CGM", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213787.webp"}}, "correct": "A", "diff": 1, "explanation": "HiPPO H1 = all-in-one 14-day unit. TouchCare Nano has a reusable rechargeable transmitter.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-02", "order": 2}, {"activity": "radar", "kind": "question", "round": "Diabetes", "title": "SmartGuard", "customer": "", "reply": "", "stem": "أيّ مضخة إنسولين تعمل بأنبوب وتضبط جرعة الـ Basal كل 5 دقائق (SmartGuard)؟", "screen": {}, "opts": {"A": {"t": "MiniMed 780G", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-sl-004.webp"}, "B": {"t": "TouchCare Nano Pump", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213789.webp"}}, "correct": "A", "diff": 1, "explanation": "MiniMed 780G is a tubed pump with SmartGuard; TouchCare Nano is a tubeless patch pump.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-03", "order": 3}, {"activity": "radar", "kind": "question", "round": "Diabetes", "title": "Where does a CGM measure?", "customer": "", "reply": "", "stem": "جهاز الـ CGM يقيس الجلوكوز في:", "screen": {}, "opts": {"A": {"t": "الدم الشعيري", "img": ""}, "B": {"t": "السائل بين الخلايا (Interstitial fluid)", "img": ""}, "C": {"t": "اللعاب", "img": ""}, "D": {"t": "البول", "img": ""}}, "correct": "B", "diff": 1, "explanation": "That is why CGM can lag behind a fingerstick when glucose changes fast.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-04", "order": 4}, {"activity": "radar", "kind": "question", "round": "Diabetes", "title": "Reused or replaced?", "customer": "", "reply": "", "stem": "في مضخة TouchCare Nano، ما الجزء الذي يُعاد استخدامه؟", "screen": {}, "opts": {"A": {"t": "الـ Reservoir Patch (الخزان)", "img": ""}, "B": {"t": "الـ Pump Base", "img": ""}, "C": {"t": "الإبرة", "img": ""}, "D": {"t": "اللاصقة", "img": ""}}, "correct": "B", "diff": 1, "explanation": "The pump base is reused; the reservoir patch is replaced at every change.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-05", "order": 5}, {"activity": "radar", "kind": "question", "round": "Respiratory", "title": "Travel nebuliser", "customer": "", "reply": "", "stem": "أيّ جهاز جلسات (Nebuliser) صغير بضاغط دقيق ومناسب للسفر؟", "screen": {}, "opts": {"A": {"t": "Microlife NEB 210", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-026.png"}, "B": {"t": "Microlife NEB 150 MINI", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/r/e/resq_microlife_nebulizer_150_mini.webp"}, "C": {"t": "Beurer IH 18", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_compressor_nebulizer_ih_18.jpg"}}, "correct": "B", "diff": 1, "explanation": "NEB 150 MINI: Micro-Compressor Technology – compact and easy to carry; 0.30 mL/min; nebuliser holder on the back.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-06", "order": 6}, {"activity": "radar", "kind": "question", "round": "Respiratory", "title": "Ten litres", "customer": "", "reply": "", "stem": "أيّ جهاز أكسجين يصل إلى 10 لترات في الدقيقة؟", "screen": {}, "opts": {"A": {"t": "Yuwell 8F-5A", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-102.webp"}, "B": {"t": "Yuwell 7F-10", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-103.webp"}}, "correct": "B", "diff": 1, "explanation": "8F-5A goes up to 5 L/min; 7F-10 up to 10 L/min.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-07", "order": 7}, {"activity": "radar", "kind": "question", "round": "Respiratory", "title": "Bi-Level", "customer": "", "reply": "", "stem": "أيّ جهاز PAP يدعم Bi-Level و5 أوضاع؟", "screen": {}, "opts": {"A": {"t": "Yuwell YH-550", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-104.webp"}, "B": {"t": "Yuwell YH-825", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-105.webp"}}, "correct": "B", "diff": 1, "explanation": "YH-825: CPAP, S, T, ST, VGPS. YH-550: CPAP / APAP.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-08", "order": 8}, {"activity": "radar", "kind": "question", "round": "Respiratory", "title": "What comes out?", "customer": "", "reply": "", "stem": "جهاز الجلسات (Nebuliser) يُخرج:", "screen": {}, "opts": {"A": {"t": "بخار ماء ساخن", "img": ""}, "B": {"t": "رذاذًا دقيقًا من الدواء الموصوف (Aerosol)", "img": ""}, "C": {"t": "مسحوقًا جافًا", "img": ""}, "D": {"t": "أكسجين", "img": ""}}, "correct": "B", "diff": 1, "explanation": "Aerosol of a prescribed medicine – not steam.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-09", "order": 9}, {"activity": "radar", "kind": "question", "round": "Respiratory", "title": "Ramp", "customer": "", "reply": "", "stem": "ما وظيفة خاصية الـ Ramp في جهاز الـ CPAP؟", "screen": {}, "opts": {"A": {"t": "ترفع الضغط إلى أقصى حد", "img": ""}, "B": {"t": "تبدأ بضغط منخفض وتزيده تدريجيًا حتى ينام المريض", "img": ""}, "C": {"t": "تُطفئ جهاز الترطيب", "img": ""}, "D": {"t": "تقيس نسبة الـ SpO₂", "img": ""}}, "correct": "B", "diff": 1, "explanation": "Ramp starts at a lower pressure and rises gradually to the set level, helping the patient adapt at the start of sleep (adjustable 0–45 min on YH-825).", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-10", "order": 10}, {"activity": "radar", "kind": "question", "round": "Hypertension", "title": "Four users", "customer": "", "reply": "", "stem": "أيّ جهاز ضغط يحفظ قراءات 4 مستخدمين وفيه خاصية Scan & Save؟", "screen": {}, "opts": {"A": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Granzia Astro Pro", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/g/r/granzia_astro_blood_pressure_monitor_3_.png"}}, "correct": "B", "diff": 1, "explanation": "Beurer BM 27: 4 users × 30 memories, morning/evening averages, Scan & Save.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-11", "order": 11}, {"activity": "radar", "kind": "question", "round": "Hypertension", "title": "Movement Detection", "customer": "", "reply": "", "stem": "أيّ جهاز ضغط للمعصم فيه خاصية Movement Detection؟", "screen": {}, "opts": {"A": {"t": "Rossmax S150", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/i/m/image23.jpg"}, "B": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}, "C": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}}, "correct": "A", "diff": 1, "explanation": "Rossmax S150 Smart Wrist: Smart Sense + Movement Detection.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-12", "order": 12}, {"activity": "radar", "kind": "question", "round": "Hypertension", "title": "Cuff range", "customer": "", "reply": "", "stem": "مقاس الكُفّة العادية في Microlife B2 Basic:", "screen": {}, "opts": {"A": {"t": "17–22 سم", "img": ""}, "B": {"t": "22–42 سم", "img": ""}, "C": {"t": "32–52 سم", "img": ""}, "D": {"t": "مقاس واحد للجميع", "img": ""}}, "correct": "B", "diff": 1, "explanation": "Measure the arm before choosing: a too-small cuff can raise the reading.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-13", "order": 13}, {"activity": "radar", "kind": "question", "round": "Hypertension", "title": "Before measuring", "customer": "", "reply": "", "stem": "قبل قياس الضغط، كم دقيقة يتجنب القهوة والتدخين والمجهود؟", "screen": {}, "opts": {"A": {"t": "5 دقائق", "img": ""}, "B": {"t": "10 دقائق", "img": ""}, "C": {"t": "30 دقيقة", "img": ""}, "D": {"t": "ساعتان", "img": ""}}, "correct": "C", "diff": 1, "explanation": "Plus 5 minutes of rest, back supported, feet flat, arm at heart level, no talking.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-14", "order": 14}, {"activity": "radar", "kind": "question", "round": "Hypertension", "title": "500 readings", "customer": "", "reply": "", "stem": "أيّ جهاز ضغط للذراع يحفظ حتى 500 قراءة موزعة على مستخدمَين اثنين؟", "screen": {}, "opts": {"A": {"t": "Granzia Astro Pro", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/g/r/granzia_astro_blood_pressure_monitor_3_.png"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}}, "correct": "A", "diff": 1, "explanation": "Granzia Astro Pro: up to 500 readings in total, shared between 2 users (not 500 each), plus the average of the last 3. Beurer BM 27 = 4 users × 30; Microlife B2 Basic = last 30 readings.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "", "id": "DR-15", "order": 15}, {"activity": "detective", "kind": "question", "round": "Diabetes", "title": "Case 1 · Ask", "customer": "أريد جهاز سكر جيدًا", "reply": "", "stem": "دورك – ماذا تسأل أولًا؟", "screen": {}, "opts": {"A": {"t": "لدينا جهاز عليه عرض اليوم، هل تأخذه؟", "img": ""}, "B": {"t": "لمن الجهاز، وكم مرة يقيس السكر في اليوم؟", "img": ""}, "C": {"t": "هل تريد ماركة معينة؟", "img": ""}, "D": {"t": "كم ميزانيتك؟", "img": ""}}, "correct": "B", "diff": 1, "explanation": "Start with the user and the testing routine – they decide the device type.", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "khalid", "id": "CD-01", "order": 1}, {"activity": "detective", "kind": "question", "round": "Diabetes", "title": "Case 1 · Follow-up", "customer": "أريد جهاز سكر جيدًا", "reply": "لوالدي، عمره 72 عامًا ويقيس مرتين في اليوم، لكن نظره ضعيف", "stem": "سؤال المتابعة – ماذا تسأل الآن؟", "screen": {}, "opts": {"A": {"t": "هل يستخدم الإنسولين؟", "img": ""}, "B": {"t": "هل تريد الجهاز بالبلوتوث؟", "img": ""}, "C": {"t": "هل يستطيع وضع قطرة الدم على الشريط بنفسه أم يساعده أحد؟", "img": ""}, "D": {"t": "مع أيّ طبيب يتابع؟", "img": ""}}, "correct": "C", "diff": 2, "explanation": "Poor vision + self-testing → can he handle the strip and the blood drop? This decides a voice meter and whether a helper is needed.", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "khalid", "id": "CD-02", "order": 2}, {"activity": "detective", "kind": "question", "round": "Diabetes", "title": "Case 1 · Recommend", "customer": "أريد جهاز سكر جيدًا", "reply": "نظره ضعيف ويريد أن يقيس بنفسه", "stem": "بناءً على ما عرفته، بماذا تنصح؟", "screen": {}, "opts": {"A": {"t": "Accu-Chek Instant", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/a/c/accu-chek_instant_glucometer.png"}, "B": {"t": "OneTouch Select Plus Flex", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/o/n/one_touch_select_plus_flex_blood_glucose_monitoring_device.webp"}, "C": {"t": "EASYMAX Voice", "img": "easymax-voice.webp"}}, "correct": "C", "diff": 2, "explanation": "Voice guidance + spoken result + test-result repeating → he hears the result instead of reading it.", "fab": {"f": "Voice guidance, spoken result, test result repeating", "a": "Hears the result instead of reading it", "b": "Tests independently and confidently at home"}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "khalid", "id": "CD-03", "order": 3}, {"activity": "detective", "kind": "reflect", "round": "Diabetes", "title": "Case 1 · Unmask", "customer": "أريد جهاز سكر جيدًا", "reply": "", "stem": "Same sentence – different customers. What does each one really need?", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [{"q": "ابني عمره 8 سنوات، مصاب بالنوع الأول ويكره الوخز", "need": "CGM – alerts & data sharing (HiPPO H1 / TouchCare Nano)", "hl": false, "p": "abu_saad"}, {"q": "والدي نظره ضعيف ولا يرى الرقم", "need": "Voice glucometer – EASYMAX Voice", "hl": true, "p": "khalid"}, {"q": "أريد إرسال القراءات للطبيب عبر الجوال", "need": "Bluetooth meter + app (OneTouch Reveal / mySugr)", "hl": false, "p": "abdullah"}, {"q": "أنا على مضخة Medtrum", "need": "Compatible CGM – TouchCare Nano CGM", "hl": false, "p": "faisal"}], "tip": [], "persona": "khalid", "id": "CD-04", "order": 4}, {"activity": "detective", "kind": "tip", "round": "Diabetes", "title": "Case 1 · Tip", "customer": "", "reply": "", "stem": "Key tip", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": ["لمن الجهاز؟", "كيف يقيس الآن وما الصعب عليه؟", "رشّح الجهاز + المستلزمات"], "persona": "khalid", "id": "CD-05", "order": 5}, {"activity": "detective", "kind": "question", "round": "Respiratory", "title": "Case 2 · Ask", "customer": "أريد جهاز بخار", "reply": "", "stem": "دورك – ماذا تسأل أولًا؟", "screen": {}, "opts": {"A": {"t": "تريد الصغير أم الكبير؟", "img": ""}, "B": {"t": "لمن هذه الجلسات، وهل معك وصفة بالدواء؟", "img": ""}, "C": {"t": "هل تريد قناع أطفال؟", "img": ""}, "D": {"t": "كم مرة ستستخدمه في اليوم؟", "img": ""}}, "correct": "B", "diff": 1, "explanation": "A nebuliser delivers a prescribed medicine as aerosol, not steam – confirm the user and the prescription first.", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "umm_yousef", "id": "CD-06", "order": 6}, {"activity": "detective", "kind": "question", "round": "Respiratory", "title": "Case 2 · Follow-up", "customer": "أريد جهاز بخار", "reply": "لابني عمره 5 سنوات ومعي وصفة، ونسافر كل شهر", "stem": "سؤال المتابعة – ماذا تسأل الآن؟", "screen": {}, "opts": {"A": {"t": "هل سيُستخدم أكثر في البيت أم في السفر؟ وهل سيكون لكل شخص قناعه الخاص؟", "img": ""}, "B": {"t": "هل تريد لونًا معينًا؟", "img": ""}, "C": {"t": "هل يبكي ابنك وقت الجلسة؟", "img": ""}, "D": {"t": "هل عندك جهاز قديم؟", "img": ""}}, "correct": "A", "diff": 2, "explanation": "Place of use and number of users decide the device and the masks.", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "umm_yousef", "id": "CD-07", "order": 7}, {"activity": "detective", "kind": "question", "round": "Respiratory", "title": "Case 2 · Recommend", "customer": "أريد جهاز بخار", "reply": "نسافر كل شهر", "stem": "أغلب الاستخدام في السفر. بماذا تنصح؟", "screen": {}, "opts": {"A": {"t": "Microlife NEB 210", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-026.png"}, "B": {"t": "Microlife NEB 150 MINI", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/r/e/resq_microlife_nebulizer_150_mini.webp"}, "C": {"t": "Beurer IH 18", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_compressor_nebulizer_ih_18.jpg"}}, "correct": "B", "diff": 2, "explanation": "Compact micro-compressor – easy to carry. Separate mask for each user.", "fab": {"f": "Micro-Compressor Technology; 0.30 mL/min; carrying bag", "a": "Small and light to carry", "b": "Sessions on time even when travelling"}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "umm_yousef", "id": "CD-08", "order": 8}, {"activity": "detective", "kind": "reflect", "round": "Respiratory", "title": "Case 2 · Unmask", "customer": "أريد جهاز بخار", "reply": "", "stem": "Same sentence – different customers. What does each one really need?", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [{"q": "نسافر كثيرًا", "need": "Portable nebuliser + personal masks – NEB 150 MINI", "hl": true, "p": "umm_yousef"}, {"q": "أريد بخار ماء ساخن للزكام", "need": "Not a nebuliser need – aerosol of a prescribed medicine, not steam", "hl": false, "p": "lama"}, {"q": "والدي يلهث والطبيب وصف له الأكسجين", "need": "Oxygen concentrator per prescribed flow (8F-5A ≤5 / 7F-10 ≤10 L/min)", "hl": false, "p": "khalid"}, {"q": "زوجي يشخر والطبيب وصف جهازًا للنوم", "need": "PAP device per prescription (YH-550 / YH-825)", "hl": false, "p": "hafsa"}], "tip": [], "persona": "umm_yousef", "id": "CD-09", "order": 9}, {"activity": "detective", "kind": "tip", "round": "Respiratory", "title": "Case 2 · Tip", "customer": "", "reply": "", "stem": "Key tip", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": ["لمن الجهاز وما الوصفة؟", "أين سيُستخدم؟", "جهاز + قناع لكل مستخدم"], "persona": "umm_yousef", "id": "CD-10", "order": 10}, {"activity": "detective", "kind": "question", "round": "Hypertension", "title": "Case 3 · Ask", "customer": "أريد جهاز ضغط", "reply": "", "stem": "دورك – ماذا تسأل أولًا؟", "screen": {}, "opts": {"A": {"t": "تريده رقميًا طبعًا؟", "img": ""}, "B": {"t": "هل تفضل جهاز ذراع أم معصم؟", "img": ""}, "C": {"t": "من سيستخدم الجهاز؟ شخص واحد أم أكثر؟", "img": ""}, "D": {"t": "في حدود كم تريده؟", "img": ""}}, "correct": "C", "diff": 1, "explanation": "Who will use it decides memory/users, cuff size and special groups (e.g., pregnancy).", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "majed", "id": "CD-11", "order": 11}, {"activity": "detective", "kind": "question", "round": "Hypertension", "title": "Case 3 · Follow-up", "customer": "أريد جهاز ضغط", "reply": "أنا وزوجتي ووالدتي، وذراع والدتي ممتلئة قليلًا", "stem": "سؤال المتابعة – ماذا تسأل الآن؟", "screen": {}, "opts": {"A": {"t": "هل يمكن أن نقيس محيط ذراع والدتك لنختار مقاس الكُفّة الصحيح؟", "img": ""}, "B": {"t": "هل تفضلون جهازًا ناطقًا؟", "img": ""}, "C": {"t": "هل تريد الأغلى لأنه أدق؟", "img": ""}, "D": {"t": "ما أدوية الضغط التي تتناولونها؟", "img": ""}}, "correct": "A", "diff": 2, "explanation": "Several users + a large arm → check the cuff range (e.g., 22–42 cm) before choosing.", "fab": {}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "majed", "id": "CD-12", "order": 12}, {"activity": "detective", "kind": "question", "round": "Hypertension", "title": "Case 3 · Recommend", "customer": "أريد جهاز ضغط", "reply": "ثلاثة منا سيقيسون", "stem": "محيط ذراع الوالدة 38 سم. بماذا تنصح؟", "screen": {}, "opts": {"A": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Rossmax S150", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/i/m/image23.jpg"}}, "correct": "B", "diff": 2, "explanation": "Three users → 4 users × 30 memories with separate profiles; 38 cm is within the 22–42 cm range.", "fab": {"f": "4 users × 30 memories; morning/evening averages; Scan & Save", "a": "Each user's readings stay separate", "b": "The whole family follows up without mixing readings"}, "refer": "", "badge": "asker", "cards": [], "tip": [], "persona": "majed", "id": "CD-13", "order": 13}, {"activity": "detective", "kind": "reflect", "round": "Hypertension", "title": "Case 3 · Unmask", "customer": "أريد جهاز ضغط", "reply": "", "stem": "Same sentence – different customers. What does each one really need?", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [{"q": "أنا وزوجي وأمي نقيس", "need": "Multi-user memory + cuff check – Beurer BM 27", "hl": true, "p": "hafsa"}, {"q": "أنا حامل والطبيب طلب أن أتابع الضغط", "need": "Validated for pregnancy – Microlife B2 Basic", "hl": false, "p": "noura"}, {"q": "لا أستطيع لف الكُفّة بسبب كتفي", "need": "Wrist monitor + positioning training – Rossmax S150", "hl": false, "p": "abu_nasser"}, {"q": "أسجل القراءات كل يوم وأريد مراجعة شهور", "need": "Large memory & average of last 3 – Granzia Astro Pro", "hl": false, "p": "umm_fahad"}], "tip": [], "persona": "majed", "id": "CD-14", "order": 14}, {"activity": "detective", "kind": "tip", "round": "Hypertension", "title": "Case 3 · Tip", "customer": "", "reply": "", "stem": "Key tip", "screen": {}, "opts": {}, "correct": "", "diff": 0, "explanation": "", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": ["من سيستخدمه؟", "قِس محيط الذراع", "هدف المتابعة ← رشّح"], "persona": "majed", "id": "CD-15", "order": 15}, {"activity": "duel", "kind": "question", "round": "Diabetes", "title": "No charging, please", "customer": "ابني عمره 8 سنوات ويكره الوخز، أريد جهازًا قطعة واحدة دون شحن، وأتابعه من جوالي.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "HiPPO H1", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/215412.jpg"}, "B": {"t": "TouchCare Nano CGM", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213787.webp"}, "C": {"t": "Accu-Chek Instant", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/a/c/accu-chek_instant_glucometer.png"}}, "correct": "A", "diff": 2, "explanation": "", "fab": {"f": "Sensor + transmitter in one 14-day unit; data sharing; from age 3 (adult supervision 3–12)", "a": "Nothing to recharge or reattach", "b": "Fewer finger pricks and parents follow remotely"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "abu_saad", "id": "BM-01", "order": 1}, {"activity": "duel", "kind": "question", "round": "Diabetes", "title": "Already on a Medtrum pump", "customer": "أستخدم مضخة TouchCare Nano، وأريد CGM يعمل معها.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "HiPPO H1", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/215412.jpg"}, "B": {"t": "TouchCare Nano CGM", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213787.webp"}}, "correct": "B", "diff": 2, "explanation": "", "fab": {"f": "Integrates with the compatible Medtrum pump; reading every 2 min; Predictive Alerts", "a": "One system for sensor and pump", "b": "Fewer manual steps in his treatment plan"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "faisal", "id": "BM-02", "order": 2}, {"activity": "duel", "kind": "question", "round": "Diabetes", "title": "Which ones fit? ✔✔", "customer": "أستخدم الحقن، وأريد متابعة السكر دون وخز كثير، وأرى القراءات على جوالي.", "reply": "", "stem": "اختر كل الأجهزة المناسبة لهذا العميل.", "screen": {}, "opts": {"A": {"t": "HiPPO H1", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/215412.jpg"}, "B": {"t": "TouchCare Nano CGM", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213787.webp"}, "C": {"t": "Accu-Chek Instant", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/a/c/accu-chek_instant_glucometer.png"}, "D": {"t": "EASYMAX Voice", "img": "easymax-voice.webp"}}, "correct": "AB", "diff": 2, "explanation": "✔ A HiPPO H1 – suitable: CGM, all-in-one 14-day unit, readings on the phone.\n✔ B TouchCare Nano CGM – suitable: CGM with phone app (rechargeable transmitter; also pairs with the Medtrum pump later).\n✘ C Accu-Chek Instant – not suitable here: a fingerstick meter, still a prick for every reading (keep it as backup).\n✘ D EASYMAX Voice – not suitable here: the need is fewer pricks, not voice guidance.\nNext: ask about charging, budget and phone to choose between A and B.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "yazeed", "id": "BM-03", "order": 3}, {"activity": "duel", "kind": "question", "round": "Diabetes", "title": "Pick my pump today", "customer": "اختر لي مضخة وسأبدأ عليها اليوم.", "reply": "", "stem": "ما التصرف الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "MiniMed 780G", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-sl-004.webp"}, "B": {"t": "TouchCare Nano Pump", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/2/1/213789.webp"}, "C": {"t": "Refer to the treating team", "img": "refer.webp"}}, "correct": "C", "diff": 3, "explanation": "", "fab": {}, "refer": "Pump choice, settings and training are decided with the treating team; the pharmacist explains the differences and supports.", "badge": "safety", "cards": [], "tip": [], "persona": "yazeed", "id": "BM-04", "order": 4}, {"activity": "duel", "kind": "question", "round": "Respiratory", "title": "7 litres per minute", "customer": "وصف الطبيب لوالدي أكسجين 7 لترات في الدقيقة.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Yuwell 8F-5A", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-102.webp"}, "B": {"t": "Yuwell 7F-10", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-103.webp"}}, "correct": "B", "diff": 2, "explanation": "", "fab": {"f": "Up to 10 L/min; continuous operation", "a": "Meets the prescribed 7 L/min (8F-5A max is 5)", "b": "The patient receives the prescribed oxygen"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "khalid", "id": "BM-05", "order": 5}, {"activity": "duel", "kind": "question", "round": "Respiratory", "title": "The best sleep device", "customer": "معي وصفة CPAP، أعطني أفضل جهاز عندكم.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Yuwell YH-550", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-104.webp"}, "B": {"t": "Yuwell YH-825", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-105.webp"}}, "correct": "A", "diff": 2, "explanation": "", "fab": {"f": "CPAP / APAP 4–20 cmH₂O; heated humidifier; Ramp; Smart Start/Stop", "a": "Matches the prescribed mode with comfort features", "b": "Comfortable nights on the right therapy – more modes is not a reason"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "salman", "id": "BM-06", "order": 6}, {"activity": "duel", "kind": "question", "round": "Respiratory", "title": "Which ones fit? ✔✔", "customer": "وصفة والدي 3 لترات في الدقيقة، ليلًا ونهارًا.", "reply": "", "stem": "اختر كل الأجهزة المناسبة لهذا العميل.", "screen": {}, "opts": {"A": {"t": "Microlife NEB 150 MINI", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/r/e/resq_microlife_nebulizer_150_mini.webp"}, "B": {"t": "Yuwell 8F-5A", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-102.webp"}, "C": {"t": "Yuwell YH-550", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-104.webp"}, "D": {"t": "Yuwell 7F-10", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-103.webp"}}, "correct": "BD", "diff": 2, "explanation": "✘ A NEB 150 MINI – not suitable: a nebuliser delivers medicine, not oxygen.\n✔ B Yuwell 8F-5A – suitable: up to 5 L/min covers 3 L/min.\n✘ C YH-550 – not suitable: a CPAP / APAP for sleep apnoea, not an oxygen source.\n✔ D Yuwell 7F-10 – suitable: up to 10 L/min also covers it, with room if the prescription increases.\nNext: discuss space, budget and whether the flow may change – then the safety counseling.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "khalid", "id": "BM-07", "order": 7}, {"activity": "duel", "kind": "question", "round": "Respiratory", "title": "Oxygen without a prescription", "customer": "أبي يلهث، أريد جهاز أكسجين الآن.", "reply": "", "stem": "ما التصرف الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Yuwell 8F-5A", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-102.webp"}, "B": {"t": "Yuwell 7F-10", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-km-103.webp"}, "C": {"t": "Refer for assessment", "img": "refer.webp"}}, "correct": "C", "diff": 3, "explanation": "", "fab": {}, "refer": "Oxygen is a prescribed therapy: flow and hours are set by the physician; worsening breathlessness needs urgent care.", "badge": "safety", "cards": [], "tip": [], "persona": "khalid", "id": "BM-08", "order": 8}, {"activity": "duel", "kind": "question", "round": "Hypertension", "title": "Pregnancy follow-up", "customer": "أنا حامل في الشهر الخامس، وطلب الطبيب أن أتابع ضغطي في البيت.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "B": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}, "C": {"t": "Granzia Astro Pro", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/g/r/granzia_astro_blood_pressure_monitor_3_.png"}}, "correct": "B", "diff": 2, "explanation": "", "fab": {"f": "Validated for special groups including pregnancy / preeclampsia; IHB; Gentle+", "a": "Reliable readings in pregnancy", "b": "Accurate data for her doctor and peace of mind"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "noura", "id": "BM-09", "order": 9}, {"activity": "duel", "kind": "question", "round": "Hypertension", "title": "The cuff is hard for me", "customer": "كتفي يؤلمني ولا أستطيع لف كُفّة الذراع.", "reply": "", "stem": "ما الجهاز الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Rossmax S150", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/i/m/image23.jpg"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}}, "correct": "A", "diff": 2, "explanation": "", "fab": {"f": "Wrist cuff; Smart Sense; Movement Detection", "a": "Easy to apply; warns when movement affects the reading", "b": "Measures at home despite his shoulder – with wrist-at-heart-level training"}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "abu_nasser", "id": "BM-10", "order": 10}, {"activity": "duel", "kind": "question", "round": "Hypertension", "title": "Which ones fit? ✔✔", "customer": "سأقيس ضغطي بنفسي مرتين في اليوم، وأريد مراجعة المتوسط مع الطبيب.", "reply": "", "stem": "اختر كل الأجهزة المناسبة لهذا العميل.", "screen": {}, "opts": {"A": {"t": "Rossmax S150", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/i/m/image23.jpg"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Granzia Astro Pro", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/g/r/granzia_astro_blood_pressure_monitor_3_.png"}}, "correct": "BC", "diff": 2, "explanation": "✘ A Rossmax S150 – not the first choice: a wrist monitor is for customers who can't use an arm cuff.\n✔ B Beurer BM 27 – suitable: upper-arm, 30 cm fits the 22–42 cm cuff, morning / evening averages.\n✔ C Granzia Astro Pro – suitable: upper-arm, large memory and average of the last 3 readings.\nNext: show her the posture and agree on a follow-up visit to review the averages.", "fab": {}, "refer": "", "badge": "", "cards": [], "tip": [], "persona": "umm_fahad", "id": "BM-11", "order": 11}, {"activity": "duel", "kind": "question", "round": "Hypertension", "title": "Headache and blurred vision", "customer": "قست ضغطي فكان 190 على 120، ورأسي يؤلمني بشدة ونظري مشوش. أريد جهازًا أدق!", "reply": "", "stem": "ما التصرف الأنسب لهذا العميل؟", "screen": {}, "opts": {"A": {"t": "Microlife B2 Basic", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/e/l/el-df-024.png"}, "B": {"t": "Beurer BM 27", "img": "https://imagenew.unitedpharmacy.sa/live/media/catalog/product/b/e/beurer_bm27_upper_arm_blood_pressure_monitor.jpg"}, "C": {"t": "Refer urgently", "img": "refer.webp"}}, "correct": "C", "diff": 3, "explanation": "", "fab": {}, "refer": "Above 180/120 WITH symptoms (headache, vision changes, chest pain…) → call an ambulance now; don't diagnose or change medicines. The device question comes later.", "badge": "safety", "cards": [], "tip": [], "persona": "majed", "id": "BM-12", "order": 12}], "personas": {"abu_saad": {"ar": "أبو سعد", "en": "Abu Saad", "age": 40, "gender": "m", "look": {"skin": "#C68E62", "head": "ghutra_red", "beard": "short", "glasses": false, "shirt": "#FFFFFF"}}, "faisal": {"ar": "فيصل", "en": "Faisal", "age": 25, "gender": "m", "look": {"skin": "#B9825A", "head": "none", "beard": "short", "glasses": false, "shirt": "#188CCD"}}, "yazeed": {"ar": "يزيد", "en": "Yazeed", "age": 22, "gender": "m", "look": {"skin": "#C99267", "head": "none", "beard": "none", "glasses": true, "shirt": "#F8991D"}}, "abu_khalid": {"ar": "أبو خالد", "en": "Abu Khalid", "age": 72, "gender": "m", "look": {"skin": "#B88160", "head": "ghutra_white", "beard": "white", "glasses": true, "shirt": "#FFFFFF"}}, "khalid": {"ar": "خالد", "en": "Khalid", "age": 38, "gender": "m", "look": {"skin": "#B47A52", "head": "ghutra_red", "beard": "full", "glasses": false, "shirt": "#FFFFFF"}}, "abu_nasser": {"ar": "أبو ناصر", "en": "Abu Nasser", "age": 68, "gender": "m", "look": {"skin": "#A87250", "head": "ghutra_white", "beard": "white", "glasses": false, "shirt": "#E9E4D8"}}, "majed": {"ar": "ماجد", "en": "Majed", "age": 50, "gender": "m", "look": {"skin": "#B37B55", "head": "ghutra_red", "beard": "short", "glasses": true, "shirt": "#FFFFFF"}}, "salman": {"ar": "سلمان", "en": "Salman", "age": 48, "gender": "m", "look": {"skin": "#A9734D", "head": "none", "beard": "full", "glasses": false, "shirt": "#223974"}}, "abdullah": {"ar": "عبدالله", "en": "Abdullah", "age": 55, "gender": "m", "look": {"skin": "#BC8459", "head": "ghutra_white", "beard": "short", "glasses": false, "shirt": "#FFFFFF"}}, "noura": {"ar": "نورة", "en": "Noura", "age": 30, "gender": "f", "look": {"skin": "#D29C74", "head": "hijab", "hijab": "#7A4E8C", "glasses": false, "shirt": "#7A4E8C"}}, "umm_fahad": {"ar": "أم فهد", "en": "Umm Fahad", "age": 60, "gender": "f", "look": {"skin": "#C18A63", "head": "hijab", "hijab": "#1E1E2A", "glasses": true, "shirt": "#1E1E2A"}}, "hafsa": {"ar": "حفصة", "en": "Hafsa", "age": 45, "gender": "f", "look": {"skin": "#C58F66", "head": "hijab", "hijab": "#00A99B", "glasses": false, "shirt": "#00A99B"}}, "reem": {"ar": "ريم", "en": "Reem", "age": 33, "gender": "f", "look": {"skin": "#CF9A70", "head": "hijab", "hijab": "#E8532F", "glasses": false, "shirt": "#E8532F"}}, "umm_yousef": {"ar": "أم يوسف", "en": "Umm Yousef", "age": 35, "gender": "f", "look": {"skin": "#C7916A", "head": "hijab", "hijab": "#188CCD", "glasses": false, "shirt": "#188CCD"}}, "lama": {"ar": "لمى", "en": "Lama", "age": 27, "gender": "f", "look": {"skin": "#D6A27A", "head": "hijab", "hijab": "#F8991D", "glasses": false, "shirt": "#F8991D"}}}};
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const params = new URLSearchParams(location.search);
+if (window.MD_CONFIG) Object.assign(CONFIG, window.MD_CONFIG);
+const DEMO = (!CONFIG.API_URL && !Object.keys(CONFIG.BACKENDS || {}).length) || params.get('demo') === '1';
+const apiUrl = id => { const B = CONFIG.BACKENDS || {}, k = String(id || '').split('-')[0].toUpperCase(); return B[k] || CONFIG.API_URL || Object.values(B)[0]; };
+const WHY = {
+  champion: (t) => [`as a member of the <b>Champion Team${t ? ' – ' + esc(t) : ''}</b>, first in the team standings of the ${esc(CONFIG.EVENT)}.`, `عضو الفريق البطل${t ? ' – ' + esc(t) : ''} وصاحب المركز الأول في ترتيب الفرق.`],
+  mvp: () => [`as the <b>MVP</b> – the highest individual score of the ${esc(CONFIG.EVENT)}.`, 'صاحب أعلى رصيد نقاط فردي في اليوم التدريبي.'],
+  asker: () => [`for the <b>Sharp Asker</b> badge – the most correct probing questions in Counter Detective.`, 'لأفضل أسئلة استكشاف احتياج العميل.'],
+  screen: () => [`for the <b>Screen Master</b> badge – the most correct readings in Screen Check.`, 'لأدق تفسير لقراءات وشاشات الأجهزة.'],
+  safety: () => [`for the <b>Safety Hero</b> badge – the most correct precaution and referral decisions.`, 'لأفضل قرارات السلامة والإحالة للطبيب.']
+};
+let LIST = [];
+const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+function certHTML(c, i) {
+  const b = BADGE_DEF[c.kind], w = WHY[c.kind](c.team);
+  return `<section class="cert"><div class="rib"></div><div class="glow"></div><div class="glow2"></div><div class="frame"></div>
+  <div class="in"><div><div class="head"><img src="${esc(CONFIG.LOGO)}" alt="" onerror="this.style.visibility='hidden'"><div class="dept"><b>${esc(CONFIG.SIGN2)}</b>${esc(CONFIG.EVENT)} · ${esc(CONFIG.TERM)}</div></div>
+    <div class="t1">Certificate of Recognition<span>شهادة تقدير</span></div>
+    <div class="to">This certificate is proudly presented to · تُمنح هذه الشهادة إلى</div>
+    <div class="name" dir="auto">${esc(c.name)}</div>
+    <div class="why">${w[0]}<span class="ar" dir="rtl">${w[1]}</span></div></div>
+    <div class="side">${badgeSVG(c.kind, 220)}<div class="bl">${b.label}</div><div class="ba">${b.ar}</div></div></div>
+  <div class="foot"><div class="sig"><b>${esc(CONFIG.SIGN1)}</b>Signature</div><div class="sig"><b>${today}</b>Date</div><div class="sig"><b>${esc(CONFIG.SIGN2)}</b>Signature</div></div>
+  <div class="serial">UP-TM · ${esc(c.session || 'GD')} · ${String(i + 1).padStart(3, '0')}</div></section>`;
+}
+function draw() { $('#certs').innerHTML = LIST.length ? LIST.map(certHTML).join('') : '<p class="note noprint">Load a session code to create the winners\' certificates automatically, or add one manually.</p>'; }
+let ENG = null;
+if (DEMO) {
+  const rd = () => { try { return JSON.parse(localStorage.getItem('mdgd_demo_v1')); } catch (e) { return null; } };
+  ENG = makeEngine({ lock: f => f(), config: () => ({}), teams: () => SEED.teams, presets: () => SEED.presets, activities: () => SEED.activities, items: () => SEED.items,
+    getState: id => { const D = rd(); return D && D.states[id] || null; }, getPlayers: id => { const D = rd(); return D ? (D.players[id] || []) : []; },
+    getAwards: id => { const D = rd(); return D ? (D.awards[id] || []) : []; }, getToken: () => null });
+  $('#demo').innerHTML = '<div class="demo">Demo mode – winners come from the demo session played on the game pages in this browser.</div>';
+}
+async function board(id) {
+  if (DEMO) return ENG.handle({ action: 'board', runId: id });
+  const r = await fetch(apiUrl(id) + '?' + new URLSearchParams({ action: 'board', runId: id, _: Date.now() })); const j = await r.json(); if (!j.ok) throw new Error(j.error); return j;
+}
+async function load(id) {
+  try {
+    const b = await board(id), out = [], top = b.teams[0];
+    if (top) b.players.filter(p => p.team === top.team).forEach(p => out.push({ kind: 'champion', name: p.n, team: top.team, session: id }));
+    if (b.players[0]) out.push({ kind: 'mvp', name: b.players[0].n, team: b.players[0].team, session: id });
+    ['asker', 'safety'].forEach(k => { const x = b.badges[k]; if (x) out.push({ kind: k, name: x.n, team: x.team, session: id }); });
+    LIST = out; draw();
+  } catch (e) { $('#certs').innerHTML = `<p class="note">Could not load ${esc(id)}: ${esc(e.message)}</p>`; }
+}
+$('#medals').innerHTML = Object.keys(BADGE_DEF).filter(k => k !== 'screen').map(k => `<figure>${badgeSVG(k, 110)}<figcaption>${BADGE_DEF[k].label}<span>${BADGE_DEF[k].ar}</span></figcaption></figure>`).join('');
+$('#mk').innerHTML = Object.keys(BADGE_DEF).filter(k => k !== 'screen').map(k => `<option value="${k}">${BADGE_DEF[k].label}</option>`).join('');
+$('#f').onsubmit = e => { e.preventDefault(); const c = $('#code').value.trim().toUpperCase(); if (c) load(c); };
+$('#m').onsubmit = e => { e.preventDefault(); LIST.push({ kind: $('#mk').value, name: $('#mn').value.trim(), team: $('#mt').value.trim(), session: 'GD' }); $('#mn').value = ''; draw(); };
+$('#print').onclick = () => { try { window.print(); } catch (e) {} };
+{ const l = $('#logo'); l.onload = () => l.hidden = false; l.src = CONFIG.LOGO; }
+let run = params.get('run');
+if (!run && DEMO) { try { const D = JSON.parse(localStorage.getItem('mdgd_demo_v1')); if (D && D.runs && D.runs.length) run = D.runs[D.runs.length - 1].runId; } catch (e) {} }
+if (run) { $('#code').value = run.toUpperCase(); load(run.toUpperCase()); } else draw();
+}
+</script>
+</body>
+</html>
